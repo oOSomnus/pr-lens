@@ -1,6 +1,6 @@
-# Correcting the map: `.github/pr-lens.yml`
+# Correcting the map: `pr-lens.yml`
 
-The generated document is regenerated on every run, so editing it is pointless. Corrections live in `.github/pr-lens.yml`, an overlay applied over fresh inference every time. Inference never writes back into this file, which is why a correction keeps holding as the code moves.
+The generated document is regenerated on every run, so editing it is pointless. Corrections live in the file `render` discovers: `.github/pr-lens.yml`, `.gitlab/pr-lens.yml` (either spelling takes `.yaml`), or `pr-lens.yml` at the root. That file is an overlay applied over fresh inference every time. Discovery takes the first file that exists and does not merge them, so edit the file already in the repository; to use the root file when another exists, pass `--config pr-lens.yml` to `render`. Inference never writes back into this file, which is why a correction keeps holding as the code moves.
 
 ```yaml
 schemaVersion: 0.3.1          # required
@@ -21,11 +21,7 @@ map:
       group: broadcast-lib
 ```
 
-Every field except `schemaVersion` is optional, and the file itself is optional. For editor autocomplete, point at the published JSON Schema — no install needed:
-
-```jsonc
-{ "$ref": "https://unpkg.com/@coldtea/pr-lens-schema/json-schema/config.schema.json" }
-```
+Every field except `schemaVersion` is optional, and the file itself is optional. No editor schema is required for the local workflow.
 
 ## Selectors
 
@@ -81,20 +77,12 @@ map:
 lenses: [architecture]
 ```
 
-## Hosted GitHub App comments
-
-The hosted App reads `github` settings from the PR's head commit. Other options apply to the CLI.
-
-| Setting | Default | Effect |
-| --- | --- | --- |
-| `github.comment.collapsed` | `false` | Start diagrams and details closed. Drawing still runs automatically. |
-| `github.draw` | `auto` | `on-demand` leaves a pull request undrawn, with a short notice, until someone comments `@pr-lens draw`. |
-| `github.comment.notice` | `true` | `false` drops that notice, so an on-demand repository hears nothing until someone asks. |
-
 ## Check it
 
 ```bash
-npx @coldtea/pr-lens-cli@latest validate .github/pr-lens.yml
+node "$PR_LENS" validate .github/pr-lens.yml   # the file discovery loads; use pr-lens.yml when it is the only one
 ```
 
-`pr-lens render` reports any correction that changed nothing about the document it drew. That is a config that has drifted out of date, usually because the file a selector named has moved or gone. It is not an error and nothing stops, but it is worth fixing: a correction that matches nothing is a correction nobody is getting.
+Validate the same file `render` loads. A valid root `pr-lens.yml` still does nothing while `.github/pr-lens.yml` exists.
+
+`render` reports any correction that changed nothing about the document it drew. That is a config that has drifted out of date, usually because the file a selector named has moved or gone. It is not an error and nothing stops, but it is worth fixing: a correction that matches nothing is a correction nobody is getting.

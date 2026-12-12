@@ -2,7 +2,7 @@
 
 This page is the whole shape, and what a schema cannot tell you besides: which parts matter, and where documents actually go wrong. `references/example.graph.json` is one document that validates, if you would rather read than be told.
 
-The validator enforces the same thing from a JSON Schema, published at `https://unpkg.com/@coldtea/pr-lens-schema/json-schema/graph-doc.schema.json` if you want it machine-readable.
+The validator enforces the same thing from a JSON Schema embedded in the local CLI.
 
 Every schema here is **strict**: an unknown key is a rejection, not a warning. A field with a default may be left out.
 
@@ -15,7 +15,7 @@ Every schema here is **strict**: an unknown key is a rejection, not a warning. A
   "title": "Batch broadcast sending through Postmark",
   "summary": "One paragraph answering: what does this change do?",
   "lenses": ["architecture", "data-flow"],
-  "provenance": { "repo": { "owner": "…", "name": "…" }, "base": { "sha": "…" }, "head": { "sha": "…" } },
+  "provenance": { "repo": { "kind": "local", "name": "…" }, "base": { "sha": "…" }, "head": { "sha": "…" } },
   "lanes": [],
   "nodes": [],
   "edges": [],
@@ -27,7 +27,7 @@ Every schema here is **strict**: an unknown key is a rejection, not a warning. A
 
 `lenses` declares what the document carries enough detail to draw: `architecture`, `data-flow`, `data-model`, or any of them together. A document carrying flows must declare `data-flow`; one carrying a `dataModel` must declare `data-model`.
 
-`provenance` is where the document came from: the repository, the base and head commit shas (lowercase hex, 7-40 characters), optionally the pull request and the generator. When you produce a document through the CLI these are filled in from the repository, so do not invent them.
+`provenance` is where the document came from: the repository, the base and head commit shas (lowercase hex, 7-40 characters), optionally the pull request and the generator. A local checkout uses `{ "kind": "local", "name": "<checkout name>" }` with no owner or host. A hosted repository keeps the older `{ "owner", "name", "host" }` shape. When `analyze` produces a document these are filled in from the checkout; when you write one by hand, use the local shape.
 
 ## Ids
 
@@ -114,7 +114,7 @@ Up to 16, for the data-flow lens.
 - `kind` is `sync`, `async`, `return` or `self`. `self` requires `from === to`, and no other kind may have them equal.
 - Both endpoints must be participants of that flow, not merely nodes of the document.
 - `repeat` says a step happens more than once per run, e.g. 4 batched requests.
-- `payload`: what travels on the step. Optional. Only a canvas draws it, so leave it out of a document that is not going to one.
+- `payload`: what travels on the step. Optional. The local report draws it under the step.
 
 ### Sample traffic
 
@@ -295,7 +295,7 @@ This compact fragment shows the shape. The selected ids refer to elements declar
 
 ## Walkthrough
 
-Optional in the format, but write one for anything that is not trivial: more than one diagram, a diagram with several changed parts, or any flow. Skip it only when the document is one small diagram whose single step would just repeat the title. A canvas or a share page plays it.
+Optional in the format, but write one for anything that is not trivial: more than one diagram, a diagram with several changed parts, or any flow. Skip it only when the document is one small diagram whose single step would just repeat the title. The local report shows it as one animated image above the step list.
 
 ```json
 {
@@ -330,15 +330,15 @@ Optional in the format, but write one for anything that is not trivial: more tha
 
 A walkthrough is a short guided tour of the diagrams. It has two to twelve steps. Each step shows one diagram, points at one part of it, and says a few words about it.
 
-Every step is one change, never a description of the diagram: the heading names the thing and what happened to it, built from change words such as added, removed, replaced, now, moved and split, and the body is one line on what that means for behaviour, with the numbers when they matter. The headline change is step one and the last step is the last real change. Do not end on a recap: the reader already saw the whole picture when the canvas opened. Write it all for a smart twelve-year-old, in short common words and active voice. The skill page has the rule in full, with examples of a step written well and the same step written badly.
+Every step is one change, never a description of the diagram: the heading names the thing and what happened to it, built from change words such as added, removed, replaced, now, moved and split, and the body is one line on what that means for behaviour, with the numbers when they matter. The headline change is step one and the last step is the last real change. Do not end on a recap: the reader already saw the whole picture when the report opened. Write it all for a smart twelve-year-old, in short common words and active voice. The skill page has the rule in full, with examples of a step written well and the same step written badly.
 
 Each step has:
 
 - `heading`: the thing and what happened to it, up to 48 characters, in sentence case. For example "Postmark now gets 500 emails per call".
 - `body`: one line under the heading, up to 140 characters, on what the change means for behaviour. For example "One call per batch instead of one call per person". Required: a heading with no body reads as unfinished.
 - `stage`: which diagram to show. A document can have several diagrams: its views (the drill-down diagrams) and its flows (the sequence diagrams). `{ "kind": "view", "view": "overview" }` shows the view called `overview`. `{ "kind": "flow", "flow": "send-pipeline" }` shows the flow called `send-pipeline`. Leave `stage` out and the step uses the diagram the reader is already on.
-- `focus`: what to zoom in on inside that diagram. `{ "kind": "all" }`, the default, means the whole diagram. A selection means "just these things": name any lanes, nodes, edges, tables or flow steps (`messages`) by id, and the camera zooms to them while everything else dims. A selection must name at least one thing. The canvas lights everything inside one box around what a focus names, so keep it small: up to three nodes and the edges between them on a view of four cards or fewer, one node on a bigger view, and up to three flow steps in a row on a flow. Never name a lane. The skill page has the rule in full.
-- `detail`: optional. One or two sentences under the body, up to 240 characters, that name the parts of the diagram the step is about. `text` is the sentence. `cites` turns words in it into links: each cite has `text`, copied letter for letter from the sentence, and a `ref`. A `ref` is `{ "kind": "node", "node": … }`, `{ "kind": "message", "flow": …, "message": … }`, `{ "kind": "view", "view": … }`, `{ "kind": "flow", "flow": … }`, `{ "kind": "table", "table": … }` or `{ "kind": "column", "table": …, "column": … }`. List cites in the order the sentence says them. A detail has one to eight, and no two use the same words. Do not cite files on a canvas you push: with no pull request behind it, a file link shows as plain words.
+- `focus`: what to zoom in on inside that diagram. `{ "kind": "all" }`, the default, means the whole diagram. A selection means "just these things": name any lanes, nodes, edges, tables or flow steps (`messages`) by id, and the camera zooms to them while everything else dims. A selection must name at least one thing. The walkthrough lights everything inside one box around what a focus names, so keep it small: up to three nodes and the edges between them on a view of four cards or fewer, one node on a bigger view, and up to three flow steps in a row on a flow. Never name a lane. The skill page has the rule in full.
+- `detail`: optional. One or two sentences under the body, up to 240 characters, that name the parts of the diagram the step is about. `text` is the sentence. `cites` turns words in it into links: each cite has `text`, copied letter for letter from the sentence, and a `ref`. A `ref` is `{ "kind": "node", "node": … }`, `{ "kind": "message", "flow": …, "message": … }`, `{ "kind": "view", "view": … }`, `{ "kind": "flow", "flow": … }`, `{ "kind": "table", "table": … }` or `{ "kind": "column", "table": …, "column": … }`. List cites in the order the sentence says them. A detail has one to eight, and no two use the same words. The local report shows the detail text; cites keep every id valid for a surface that renders the walkthrough as links.
 
 The validator checks:
 
@@ -373,7 +373,7 @@ Labels 120 characters, summaries 2000, chip values 32. A data model holds up to 
 ## Then validate
 
 ```bash
-npx @coldtea/pr-lens-cli@latest validate .pr-lens/graph.json
+node "$PR_LENS" validate .pr-lens/graph.json
 ```
 
 Every problem is reported at once, with a path into the document. Fix them all and run it again until it is clean.

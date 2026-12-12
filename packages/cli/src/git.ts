@@ -8,12 +8,37 @@ const run = promisify(execFile);
 /** Large enough for any diff worth sending to a model; a bigger one is truncated anyway. */
 const MAX_GIT_OUTPUT_BYTES = 64 * 1024 * 1024;
 
+/**
+ * Git reads these before the working directory. An inherited one would point
+ * every command at another repository, so the child gets none of them.
+ */
+const GIT_LOCATION_ENV = [
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_INDEX_FILE",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_COMMON_DIR",
+] as const;
+
+const gitEnv = (): NodeJS.ProcessEnv => {
+  const env = { ...process.env };
+  for (const name of GIT_LOCATION_ENV) delete env[name];
+  return {
+    ...env,
+    GIT_NO_LAZY_FETCH: "1",
+    GIT_ALLOW_PROTOCOL: "",
+    GIT_TERMINAL_PROMPT: "0",
+  };
+};
+
 export const git = async (repo: string, args: readonly string[]): Promise<string> => {
   try {
     const { stdout } = await run("git", [...args], {
       cwd: repo,
       maxBuffer: MAX_GIT_OUTPUT_BYTES,
       encoding: "utf8",
+      env: gitEnv(),
     });
     return stdout;
   } catch (error) {
@@ -35,7 +60,7 @@ export type Commit = { sha: string; ref: string | undefined };
  * it is on one, since "HEAD" tells a reader of the comment nothing.
  */
 export const resolveCommit = async (repo: string, ref: string): Promise<Commit> => {
-  const sha = (await git(repo, ["rev-parse", "--verify", `${ref}^{commit}`])).trim();
+  const sha = (await git(repo, ["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`])).trim();
   if (ref !== "HEAD") return { sha, ref };
 
   const branch = (await git(repo, ["rev-parse", "--abbrev-ref", "HEAD"])).trim();
@@ -53,7 +78,7 @@ export const mergeBase = async (repo: string, base: string, head: string): Promi
     throw new PrLensCliError(
       "GIT_FAILED",
       `${base} and ${head} have no common ancestor`,
-      "fetch the base branch, or pass --base with a ref that shares history with the head",
+      "pass --base with a ref whose history is available locally; the CLI never fetches",
     );
   return merged.trim();
 };
@@ -95,7 +120,7 @@ export const collectDiff = async (
   head: string,
   maxPatchBytes: number,
 ): Promise<Diff> => {
-  const diffArgs = ["-c", "core.quotePath=false", "diff"];
+  const diffArgs = ["-c", "core.quotePath=false", "diff", "--no-ext-diff", "--no-textconv", "--submodule=short"];
   const files = parseNumstat(await git(repo, [...diffArgs, "--numstat", "--find-renames", base, head]));
   const patch = await git(repo, [
     ...diffArgs,
@@ -206,4 +231,4 @@ export const remoteSlug = async (repo: string, remote: string): Promise<RepoSlug
 };
 
 export const repositoryRoot = async (repo: string): Promise<string> =>
-  (await git(repo, ["rev-parse", "--show-toplevel"])).trim();
+  (await git(repo, ["rev-parse", "--show-toplevel"])).replace(/\r?\n$/, "");

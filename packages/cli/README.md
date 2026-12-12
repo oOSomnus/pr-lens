@@ -1,21 +1,36 @@
 # @coldtea/pr-lens-cli
 
-PR Lens on the command line. It reads a diff with your own model key, checks the result against the contract, and hands you the pull request comment.
+PR Lens on the command line. It reads a local diff, checks the result against the contract, and draws a local report you can open from disk.
 
 MIT © Coldtea AI.
 
-```bash
-npx @coldtea/pr-lens-cli analyze --base origin/main
-```
+Commands below run the checkout's portable bundle. A package install exposes the same commands as `pr-lens`.
 
-## Bring your own key
-
-Only `analyze` talks to a model; `render`, `comment`, `validate`, `export` and `canvas` never do. Its key is read from the environment, never from a flag: a flag lands in shell history and in the log of whatever CI runs it. The diff goes to the provider you name and nowhere else: there is no PR Lens service in this path.
+From this checkout:
 
 ```bash
-export GEMINI_API_KEY=…      # Gemini is the default, not a requirement
-pr-lens analyze --base origin/main --head HEAD
+pnpm install --offline --frozen-lockfile # needs a populated pnpm store
+pnpm bundle:offline
+node packages/cli/dist/pr-lens.mjs validate .pr-lens/graph.json
+node packages/cli/dist/pr-lens.mjs render .pr-lens/graph.json --report
 ```
+
+`render --report` writes `index.html` beside the SVGs and prints its `file://` URL. `analyze` works without a git remote: when no `--repo-slug`, `--remote`, `--pr` or `--forge` is given and `origin` has no forge slug, the document records `{ "kind": "local", "name": "<checkout name>" }`.
+
+## Bring your own key, only when you ask a model
+
+Only `analyze` talks to a model; `render`, `validate`, `export` and the local report never do. The key is read from the environment, never from a flag. The diff goes to the provider you name and nowhere else: there is no PR Lens service in this path.
+
+For a model already running on the same machine, point at its local endpoint:
+
+```bash
+node packages/cli/dist/pr-lens.mjs analyze --base main --head HEAD \
+  --provider openai-compatible --base-url http://127.0.0.1:11434/v1 --model qwen3-coder
+```
+
+The compatible provider still reads a nonempty key from `OPENAI_API_KEY` when the endpoint ignores it, so export a placeholder such as `OPENAI_API_KEY=local`. `--api-key-env` names another variable when the placeholder lives under a different name.
+
+Cloud providers remain available if you choose them; nothing in the local report path needs one.
 
 Three request shapes are implemented rather than a list of vendors:
 
@@ -34,9 +49,9 @@ For `/chat/completions`, the CLI sends `response_format: { type: "json_object" }
 For Claude through `--provider openai-compatible --base-url https://api.anthropic.com/v1`, pass `--temperature default --response-format none`.
 
 ```bash
-pr-lens analyze --base origin/main \
+node packages/cli/dist/pr-lens.mjs analyze --base main \
   --provider openai-compatible \
-  --base-url http://localhost:11434/v1 \
+  --base-url http://127.0.0.1:11434/v1 \
   --model qwen3-coder \
   --api-key-env OLLAMA_KEY
 ```
@@ -45,7 +60,7 @@ pr-lens analyze --base origin/main \
 
 `analyze` and `render` write to `.pr-lens/` in the current directory, and the first write adds `.pr-lens/` to the repository's `.gitignore` alongside a README saying what the directory holds.
 
-None of it is meant to be committed. The SVGs, the document and the manifest are rebuilt from the diff whenever anyone wants them, and a diagram of a pull request that merged months ago is worse than no diagram. What is meant to last is the comment on the pull request, and the map `export` writes.
+None of it is meant to be committed. The SVGs, the document, the manifest and the report are rebuilt from the diff whenever anyone wants them. What is meant to last is the committed `pr-lens.map.json` that `export` writes, when a repository wants a stored map.
 
 `--out` overrides the location on every command that writes. Point it somewhere else and PR Lens leaves your `.gitignore` alone: that directory is yours to decide about.
 
@@ -58,24 +73,26 @@ None of it is meant to be committed. The SVGs, the document and the manifest are
 Diff in, graph document out.
 
 ```bash
-pr-lens analyze --base origin/main --pr 42
+node packages/cli/dist/pr-lens.mjs analyze --base main --head HEAD
 ```
 
 The document lands in `.pr-lens/graph.json` unless `--out` says otherwise.
 
-The base is the merge base of the two refs, not the tip of the base branch: a diff against the tip would blame this pull request for every change made on the base branch since it forked.
+The base is the merge base of the two refs, not the tip of the base branch: a diff against the tip would blame this change for every commit made on the base branch since it forked. The CLI never fetches missing history.
 
-The commit shas, the repository, the pull request number and the line counts are filled in from the repository itself, and anything the model writes there is discarded. A fact the model is free to restate is a fact that eventually disagrees with itself.
+The commit shas, the local repository name or hosted repository, the pull request number when one was named, and the line counts are filled in from the checkout, and anything the model writes there is discarded.
 
 The answer is parsed against the contract. If it fails, the validation errors, paths and all, go back to the model once, and only once: a model that cannot fix a named path in one round does not fix it in three. `--dry-run` reports what would be sent and sends nothing.
 
 ### `render`
 
 ```bash
-pr-lens render .pr-lens/graph.json
+node packages/cli/dist/pr-lens.mjs render .pr-lens/graph.json --report
 ```
 
-Draws the document as self-contained light and dark SVGs (one pair per drill-down section per lens, or one pair per lens when the document has no sections), and writes two files beside them: `manifest.json`, which says what was drawn and under which file name, and `drawn.graph.json`, the document those pictures actually show.
+Draws the document as self-contained light and dark SVGs (one pair per drill-down section per lens, or one pair per lens when the document has no sections), and writes three files beside them: `manifest.json`, which says what was drawn and under which file name; `drawn.graph.json`, the document those pictures actually show; and, with `--report`, `index.html`, one local page carrying every diagram, the walkthrough transcript and the flow payloads. Open the printed `file://` URL directly; no server is started.
+
+Without `--report`, the output is unchanged: stills and the two JSON files only.
 
 A document with a walkthrough also gets the walkthrough embed, in light and dark: the tour as one animated SVG, which flies the same strip the canvas lays out, on the same path and at the same pace, with each step's caption above it. It plays wherever an image shows and needs no script, so a pull request comment can carry the tour itself rather than a still and a link. `manifest.json` lists the pair under `walkthrough`. A `--theme neutral` render draws none, because the embed sits on the page's own colour and the neutral render is for a surface that cannot say what that is.
 
@@ -88,7 +105,7 @@ The renderer also hands back an atlas of where every lane, node, edge and flow s
 ### `comment`
 
 ```bash
-pr-lens comment --graph .pr-lens/<drawing>/drawn.graph.json --manifest .pr-lens/<drawing>/manifest.json \
+node packages/cli/dist/pr-lens.mjs comment --graph .pr-lens/<drawing>/drawn.graph.json --manifest .pr-lens/<drawing>/manifest.json \
   --asset-base-url https://raw.githubusercontent.com/owner/repo/pr-lens/42
 ```
 
@@ -97,7 +114,7 @@ Composes the markdown (the `<picture>` pairs that read in both GitHub themes, th
 ### `validate`
 
 ```bash
-pr-lens validate .pr-lens/graph.json .github/pr-lens.yml
+node packages/cli/dist/pr-lens.mjs validate .pr-lens/graph.json .github/pr-lens.yml
 ```
 
 Parses graph documents, patch documents, render manifests and configs, JSON or YAML, and reports every problem in each rather than only the first. A file with no `kind` field is read as a config, because a config is the only one of the four a person writes by hand.
@@ -105,7 +122,7 @@ Parses graph documents, patch documents, render manifests and configs, JSON or Y
 ### `export`
 
 ```bash
-pr-lens export .pr-lens/graph.json -o .github/pr-lens.map.json
+node packages/cli/dist/pr-lens.mjs export .pr-lens/graph.json -o pr-lens.map.json
 ```
 
 Turns a pull-request document into the map of the system once that pull request has merged: elements the change deletes are dropped, along with the edges and flow steps that hung from them; the rest stops being annotated, the walkthrough goes with the change it narrated, and the result is stamped with the single commit it reflects.
@@ -115,7 +132,7 @@ The map is a snapshot, not a source of truth. Nothing reads it back into the pip
 ### `canvas`
 
 ```bash
-pr-lens canvas push
+node packages/cli/dist/pr-lens.mjs canvas push
 ```
 
 Puts the document on prlens.dev as a canvas: a page anyone you share it with can read, and an SVG a README can embed.
@@ -154,7 +171,7 @@ The CLI refuses to write the registry where git could commit it. If a checkout t
 ### `auth`
 
 ```bash
-pr-lens auth login
+node packages/cli/dist/pr-lens.mjs auth login
 ```
 
 Signs this machine in, so the canvases it pushes belong to your account. Signed out, they are unlisted pages that only a link reaches. `push`, `pull` and `render` all work signed out, and always will.
@@ -177,7 +194,7 @@ The sign-in lives in `~/.config/pr-lens/auth/`, one file per app and readable by
 
 ## Corrections
 
-A repository's `.github/pr-lens.yml` is picked up automatically by `render` and applied at draw time: renames, exclusions, lane pins, groupings. It is an overlay: inference never writes back into it, so a correction keeps holding as the code moves and the model renames things between runs, and the document on disk stays the record of what was inferred.
+`render` picks up the repository's config automatically and applies it at draw time: renames, exclusions, lane pins, groupings. Discovery takes the first of `.github/pr-lens.yml`, `.gitlab/pr-lens.yml`, `.gitlab/pr-lens.yaml`, `pr-lens.yml` or `pr-lens.yaml` that exists, and does not merge them, so corrections belong in the file it loads; pass `--config` to name another. It is an overlay: inference never writes back into it, so a correction keeps holding as the code moves and the model renames things between runs, and the document on disk stays the record of what was inferred.
 
 ```yaml
 schemaVersion: 0.1.0

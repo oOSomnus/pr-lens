@@ -1,19 +1,19 @@
 import { graphContentHash } from "@coldtea/pr-lens-renderer";
 import { parseGraphDoc, parseRenderManifest } from "@coldtea/pr-lens-schema";
 import { postmarkRefactorGraph } from "@coldtea/pr-lens-schema/examples";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { access, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, expect, test } from "vitest";
 import { run } from "../src/cli.js";
+import { git } from "../src/git.js";
 import { COMMENT_MARKER } from "../src/comment.js";
 import { GRAPH_DOCUMENT_JSON_SCHEMA } from "../src/skill-content.generated.js";
 import type { Terminal } from "../src/terminal.js";
 import { CLI_VERSION } from "../src/version.js";
 
 const GOLDEN = fileURLToPath(new URL("../../schema/examples/postmark-refactor.graph.json", import.meta.url));
-const CLI_INVOCATION = "npx @coldtea/pr-lens-cli@latest";
 
 let out: string[] = [];
 let err: string[] = [];
@@ -42,6 +42,14 @@ test("--version is the version stamped on documents", async () => {
   expect(out).toEqual([CLI_VERSION]);
 });
 
+test("the CLI README runs the checkout bundle in every example", async () => {
+  const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
+
+  for (const block of readme.matchAll(/```bash\n([\s\S]*?)```/g)) {
+    expect(block[1]).not.toMatch(/^\s*pr-lens\s/m);
+  }
+});
+
 test("skill prints the operating manual from the agent skill package", async () => {
   const manual = await readFile(
     new URL("../../agent-skill/manual.md", import.meta.url),
@@ -50,13 +58,14 @@ test("skill prints the operating manual from the agent skill package", async () 
 
   expect(await invoke("skill")).toBe(0);
   expect(out).toEqual([manual]);
-  expect(out[0]).toContain(`${CLI_INVOCATION} render`);
+  expect(out[0]).toContain('node "$PR_LENS" render .pr-lens/graph.json --report');
+  expect(out[0]).not.toContain("npx @coldtea");
 });
 
 test("skill help makes its agent-facing output clear", async () => {
   expect(await invoke("skill", "--help")).toBe(0);
   expect(out.join("\n")).toContain("create, validate, render, and");
-  expect(out.join("\n")).toContain("share PR Lens diagrams");
+  expect(out.join("\n")).toContain("open a local PR Lens report");
   expect(out.join("\n")).toContain("written to stdout");
   expect(out.join("\n")).toContain("long, agent-facing document");
   expect(out.join("\n")).toContain("Use pr-lens --help for a short command overview");
@@ -138,6 +147,61 @@ test("a walkthrough step with a heading and nothing under it is caught", async (
 
   expect(await invoke("validate", path)).toBe(1);
   expect(err.join("\n")).toContain("walkthrough.steps[0].body");
+});
+
+test("a local graph exports a map id from its checkout name, with no forge identity", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "pr-lens-cli-"));
+  const source = join(directory, "graph.json");
+  const document = JSON.parse(await readFile(GOLDEN, "utf8"));
+  document.provenance.repo = { kind: "local", name: "topic demo" };
+  await writeFile(source, JSON.stringify(document), "utf8");
+
+  const stored = join(directory, "map.json");
+  expect(await invoke("export", source, "--out", stored)).toBe(0);
+
+  const exported = parseGraphDoc(JSON.parse(await readFile(stored, "utf8")));
+  expect(exported.id).toMatch(/^topic-demo-[0-9a-f]{16}$/);
+  expect(exported.provenance.repo).toEqual({ kind: "local", name: "topic demo" });
+  expect(out.join("\n")).toContain("stored map of topic demo");
+  expect(out.join("\n")).not.toContain("github.com");
+});
+
+test("a local analyze dry run needs no remote and writes nothing", async () => {
+  const repo = await mkdtemp(join(tmpdir(), "pr-lens-local-"));
+  const commit = () =>
+    git(repo, [
+      "-c", "user.name=Fixture", "-c", "user.email=fixture@example.test",
+      "-c", "commit.gpgSign=false", "commit", "-m", "change",
+    ]);
+  await git(repo, ["init", "--template=", "-b", "main"]);
+  await writeFile(join(repo, "app.ts"), "export const value = 1;\n", "utf8");
+  await git(repo, ["add", "app.ts"]);
+  await commit();
+  await git(repo, ["switch", "-c", "topic"]);
+  await writeFile(join(repo, "app.ts"), "export const value = 2;\n", "utf8");
+  await git(repo, ["add", "app.ts"]);
+  await commit();
+
+  const drawn = join(repo, "graph.json");
+  expect(
+    await invoke("analyze", "--repo", repo, "--base", "main", "--dry-run", "--no-config", "--out", drawn),
+  ).toBe(0);
+
+  expect(out.join("\n")).toContain("dry run");
+  expect(err.join("\n")).toContain("1 files");
+  await expect(access(drawn)).rejects.toBeDefined();
+});
+
+test("a local name the Id contract accepts becomes the map id unchanged", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "pr-lens-cli-"));
+  const source = join(directory, "graph.json");
+  const document = JSON.parse(await readFile(GOLDEN, "utf8"));
+  document.provenance.repo = { kind: "local", name: "topic-demo" };
+  await writeFile(source, JSON.stringify(document), "utf8");
+
+  const stored = join(directory, "map.json");
+  expect(await invoke("export", source, "--out", stored)).toBe(0);
+  expect(parseGraphDoc(JSON.parse(await readFile(stored, "utf8"))).id).toBe("topic-demo");
 });
 
 test("an invalid document fails with every problem, not only the first", async () => {

@@ -601,14 +601,32 @@ export const LayoutHints = z
   .describe("Optional, non-binding placement hints.");
 export type LayoutHints = z.infer<typeof LayoutHints>;
 
+/** A checkout with no forge identity: only the name a local session can show. */
+export const LocalRepo = z
+  .strictObject({
+    kind: z.literal("local"),
+    name: z.string().min(1).max(128),
+  })
+  .describe("A repository read from a local checkout, with no forge or owner.");
+export type LocalRepo = z.infer<typeof LocalRepo>;
+
+/** The legacy forge identity, still accepted so existing documents parse unchanged. */
+export const HostedRepo = z
+  .strictObject({
+    owner: z.string().min(1).max(64),
+    name: z.string().min(1).max(128),
+    host: z.string().min(1).max(128).default("github.com"),
+  })
+  .describe("An owner and repository name on a forge.");
+export type HostedRepo = z.infer<typeof HostedRepo>;
+
+export const RepoProvenance = z.union([LocalRepo, HostedRepo]);
+export type RepoProvenance = z.infer<typeof RepoProvenance>;
+
 /** Everything needed to rebuild a permalink to any file this document points at. */
 export const Provenance = z
   .strictObject({
-    repo: z.strictObject({
-      owner: z.string().min(1).max(64),
-      name: z.string().min(1).max(128),
-      host: z.string().min(1).max(128).default("github.com"),
-    }),
+    repo: RepoProvenance,
     base: z.strictObject({ sha: Sha, ref: z.string().min(1).max(255).optional() }),
     head: z.strictObject({ sha: Sha, ref: z.string().min(1).max(255).optional() }),
     pullRequest: z

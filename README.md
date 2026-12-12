@@ -16,23 +16,35 @@
   Open it on a live canvas for a guided tour, or let your coding agent walk you through any codebase
 </p>
 
-<p align="center">
-  <a href="https://github.com/apps/coldtea-pr-lens"><img alt="Install the GitHub App" src="https://img.shields.io/badge/GitHub%20App-install-3fb950?style=flat-square&logo=github&logoColor=white&labelColor=21262d"></a>
-  <a href="https://www.npmjs.com/package/@coldtea/pr-lens-cli"><img alt="The CLI on npm" src="https://img.shields.io/npm/v/%40coldtea%2Fpr-lens-cli?style=flat-square&logo=npm&logoColor=white&label=cli&labelColor=21262d&color=21262d"></a>
-  <a href="https://discord.gg/nTEFnmBQMJ"><img alt="Join the Discord" src="https://img.shields.io/badge/Discord-join-5865F2?style=flat-square&logo=discord&logoColor=white&labelColor=21262d"></a>
-  <a href="https://prlens.dev"><img alt="prlens.dev" src="https://img.shields.io/badge/website-prlens.dev-21262d?style=flat-square&labelColor=21262d"></a>
-  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/github/license/coldteadotai/pr-lens?style=flat-square&labelColor=21262d&color=21262d"></a>
-</p>
+## Quick start (local)
 
-<h3 align="center"><a href="https://github.com/apps/coldtea-pr-lens">Install the GitHub App</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="https://skills.sh/coldteadotai/pr-lens">Install the Skill</a></h3>
+Everything needed to map a local checkout runs on your machine. No account, remote or hosted service is required.
 
-<p align="center">
-  <sub>Also runs on <a href="https://prlens.dev/gitlab">GitLab</a> and <a href="https://prlens.dev/bitbucket">Bitbucket</a></sub>
-</p>
+```bash
+pnpm install --offline --frozen-lockfile # needs a populated pnpm store
+pnpm bundle:offline
+node packages/cli/dist/pr-lens.mjs --help
+```
 
-<p align="center">
-  <sub>Free for open source &nbsp;&nbsp;·&nbsp;&nbsp; Or have your coding agent map it: <code>npx skills add coldteadotai/pr-lens</code></sub>
-</p>
+Ask your coding agent to map a local branch; it writes `.pr-lens/graph.json`. Then check and draw that document:
+
+```bash
+node packages/cli/dist/pr-lens.mjs validate .pr-lens/graph.json
+node packages/cli/dist/pr-lens.mjs render .pr-lens/graph.json --report
+```
+
+Neither command creates the document. `analyze` writes one from a diff (see "From the CLI" below), or copy the shipped example to try the renderer before you map anything:
+
+```bash
+mkdir -p .pr-lens
+cp packages/agent-skill/references/example.graph.json .pr-lens/graph.json
+```
+
+`render --report` writes `index.html` beside the SVGs. Open that `file://` URL in a browser to read every diagram, the walkthrough and the flow payloads.
+
+To move the CLI to a disconnected machine, copy `packages/cli/dist/pr-lens.mjs` and the skill folders in `skills/`. That machine needs Node 20.11 or newer and Git, not `node_modules` or pnpm. Run `node /absolute/path/to/pr-lens.mjs ...` there; the optional PATH wrapper is `exec node "/absolute/path/to/pr-lens.mjs" "$@"`.
+
+The hosted GitHub App, GitLab component and Bitbucket pipe remain optional; nothing below is needed for the local workflow.
 
 <p align="center">
   <picture>
@@ -295,11 +307,11 @@ We ran the pull requests behind React Hooks, Node fetch and Kubernetes Ingress t
 
 ## Configuration
 
-Add a `.github/pr-lens.yml` file to change how PR Lens works. GitLab and Bitbucket have no `.github/` folder, so there you can use `.gitlab/pr-lens.yml` or a `pr-lens.yml` at the top of the repo. They work the same way. The [configuration reference](packages/schema#repository-config) lists every setting, its default, and examples.
+Add a `pr-lens.yml` file at the top of the repo to change how PR Lens works. Existing `.github/pr-lens.yml` and `.gitlab/pr-lens.yml` files are still discovered first. The CLI reads the first file it finds and does not merge them, so edit the file that is already there; to use the root file beside one of those, run `render --config pr-lens.yml`. The [configuration reference](packages/schema#repository-config) lists every setting, its default, and examples.
 
 ### Fix names and mistakes
 
-When you map a change with the CLI, put your fixes in `.github/pr-lens.yml`. Don't edit the SVG files it makes:
+When you map a change with the CLI, put your fixes in the file `render` loads. Don't edit the generated files:
 
 ```yaml
 schemaVersion: 0.1.0
@@ -317,7 +329,7 @@ These fixes sit on top of what the model finds. They keep working as the code ch
 
 ## Other ways to run it
 
-For most people, the App is all they need. The options below cover what it doesn't: your own CI, your own model, or a map before the pull request exists.
+The local workflow above is the default. The options below cover hosted CI and the hosted App; none of them is needed to map a local branch.
 
 <details open>
 <summary><b>Via your coding agent</b></summary>
@@ -333,28 +345,35 @@ A lot happens before a pull request is opened. Your agent can use the same rende
   <br>
 </p>
 
+Build the portable bundle, then install both skills with the bundle beside `pr-lens`:
+
 ```bash
-npx skills add coldteadotai/pr-lens
+pnpm bundle:offline
+skills_dir=~/.agents/skills   # use ~/.omp/agent/skills for omp
+mkdir -p "$skills_dir/pr-lens" "$skills_dir/eli5"
+cp -r skills/pr-lens/. "$skills_dir/pr-lens/"
+cp -r skills/eli5/. "$skills_dir/eli5/"
+cp packages/cli/dist/pr-lens.mjs "$skills_dir/pr-lens/"
 ```
 
 Then ask your coding agent something like:
 
-> Map the change you just made with PR Lens and attach it to the pull request.
+> Map the change on this local branch with PR Lens and open the report.
 
-The agent reads the diff and writes the map file. It runs `npx @coldtea/pr-lens-cli validate` until the file passes every check. Then it renders the map and adds it to the pull request description with `gh pr create --attach`, so the map is there as soon as the pull request opens. If a map gets a name wrong, the skill teaches the agent to fix `.github/pr-lens.yml` instead of editing the files it made. See [`packages/agent-skill`](packages/agent-skill) for more.
+The agent reads the local diff and writes the map file. It runs the bundle beside the skill to validate until the file passes every check, then renders with `--report` and opens the local `index.html`. If a map gets a name wrong, the skill teaches the agent to fix the config file `render` loads instead of editing the generated files. See [`packages/agent-skill`](packages/agent-skill) for more.
 
 Want the agent to do the whole setup? Paste this:
 
 ```text
-Set up PR Lens for me. It maps how code changes touch the system and how data flows through it.
+Set up PR Lens for me, locally. It maps how code changes touch the system and how data flows through it.
 
-1. Install the agent skill: `npx skills add coldteadotai/pr-lens`.
+1. Build the local bundle with `pnpm bundle:offline` and make sure the `pr-lens` skill and `eli5` skill folders are in my local agent skill directory.
 
-2. Help me install the GitHub App at https://github.com/apps/coldtea-pr-lens on every repository where I review pull requests. It posts one comment per pull request and updates that comment on every push. It does not need a model key from me.
+2. Map the change on this local branch with PR Lens.
 
-3. If I'd rather run it from CI with my own model key, offer the Action instead: `.github/workflows/pr-lens.yml` using `coldteadotai/pr-lens/packages/action@v0`, with the key saved as a repository secret. It works with any service that speaks `/chat/completions`, such as OpenAI or Gemini.
+3. Validate the document, render it with `--report`, and open the local index.html.
 
-4. Then test it: map the latest change in this repository and show me the SVGs or the canvas.
+4. Do not fetch a package, open a hosted canvas, or ask for an account or API key.
 ```
 
 </details>
@@ -449,32 +468,29 @@ Bitbucket shows comments as plain Markdown. So the comment has no sections to op
 <summary><b>From the CLI</b> · every step on your computer, one at a time</summary>
 <br>
 
-The CLI does everything the other options do, one step at a time, on your computer. Only `analyze` talks to a model. It reads the key from the environment, never from a flag:
+The bundled CLI does everything the other options do, one step at a time, on your computer. No command below needs a remote or an account; only `analyze` talks to a model, and it can talk to one on localhost:
 
 ```bash
-export GEMINI_API_KEY=…    # the default provider; OPENAI_API_KEY with --provider openai
+# The compatible provider needs a nonempty key even when the server ignores it.
+export OPENAI_API_KEY=local
 
-# Diff in, graph document out — measured against the merge base, not the branch tip.
-npx @coldtea/pr-lens-cli analyze --base origin/main
+# Diff in, graph document out — measured against the local merge base, never fetched.
+node packages/cli/dist/pr-lens.mjs analyze --base main \
+  --provider openai-compatible --base-url http://127.0.0.1:11434/v1 --model qwen3-coder
 
-# The document as light and dark SVGs, plus the manifest a comment is built from.
-# Each drawing lands in its own directory under .pr-lens/, named after its title.
-npx @coldtea/pr-lens-cli render .pr-lens/graph.json
-
-# The pull request comment as markdown, on stdout. Posting is your business.
-npx @coldtea/pr-lens-cli comment --graph .pr-lens/<drawing>/drawn.graph.json --manifest .pr-lens/<drawing>/manifest.json \
-  --asset-base-url https://raw.githubusercontent.com/owner/repo/pr-lens/42
+# Light and dark SVGs plus one local report with every diagram and payload.
+node packages/cli/dist/pr-lens.mjs render .pr-lens/graph.json --report
 
 # Any PR Lens document, checked against the contract — every problem, not just the first.
-npx @coldtea/pr-lens-cli validate .pr-lens/graph.json .github/pr-lens.yml
+node packages/cli/dist/pr-lens.mjs validate .pr-lens/graph.json pr-lens.yml
 
-# After the merge: the pull-request document as a stored map of the system, worth committing.
-npx @coldtea/pr-lens-cli export .pr-lens/graph.json -o .github/pr-lens.map.json
+# A stored map of the system, worth committing, with a local-friendly map id.
+node packages/cli/dist/pr-lens.mjs export .pr-lens/graph.json -o pr-lens.map.json
 ```
 
-Everything goes in `.pr-lens/`. The first time the CLI writes there, it adds that folder to your `.gitignore`. Think of it as scratch space, because the CLI can rebuild those files from the diff at any time. The only file worth committing is the map that `export` writes. Use `--out` if you want the files somewhere else.
+Everything goes in `.pr-lens/`, which the CLI adds to your `.gitignore`. Think of it as scratch space, because the CLI rebuilds those files from the diff at any time. The report prints a `file://` URL; open it in any browser. The only file worth committing is the map that `export` writes. Use `--out` if you want the files somewhere else.
 
-`comment --target gitlab` or `--target bitbucket` writes a comment that GitLab or Bitbucket can show. `analyze` finds out which one you use from your git remote. To use Ollama, DeepSeek, OpenRouter, or anything else that speaks `/chat/completions`, pass `--provider openai-compatible --base-url <url>`. See [`packages/cli`](packages/cli) for every command, the fix file, and the error codes a script can check.
+To ask a cloud provider instead, choose it explicitly and export its key. See [`packages/cli`](packages/cli) for every command and the fix file.
 
 </details>
 
@@ -485,12 +501,14 @@ Everything goes in `.pr-lens/`. The first time the CLI writes there, it adds tha
 The maps don't need a pull request. Render them on your computer and look at the change before anyone else does:
 
 ```bash
-npx @coldtea/pr-lens-cli analyze --base origin/main
-npx @coldtea/pr-lens-cli render .pr-lens/graph.json
-open .pr-lens/*-dark-*.svg    # macOS; the SVGs are self-contained, any browser reads them
+export OPENAI_API_KEY=local
+node packages/cli/dist/pr-lens.mjs analyze --base main \
+  --provider openai-compatible --base-url http://127.0.0.1:11434/v1 --model qwen3-coder
+node packages/cli/dist/pr-lens.mjs render .pr-lens/graph.json --report
+open .pr-lens/*/index.html    # macOS; the report is a local file
 ```
 
-This also helps when you review an agent's work. While you read the diff, the agent that wrote it can map it. With the skill installed, say "render this change with PR Lens and open the SVGs". You get the map next to the diff, minutes before the pull request shows the same picture.
+This also helps when you review an agent's work. While you read the diff, the agent that wrote it can map it. With the skill installed, say "render this change with PR Lens and open the report". You get the map next to the diff, minutes before a pull request exists.
 
 </details>
 
