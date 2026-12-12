@@ -13,7 +13,7 @@ You write one graph document. Its views are the growing pictures, its walkthroug
 
 ## What you need
 
-The PR Lens manual and its reference pages. The local PR Lens CLI prints both. Set `PR_LENS` to the `pr-lens.mjs` bundle beside the installed pr-lens skill, or use a `pr-lens` already on `PATH` in place of `node "$PR_LENS"`:
+The PR Lens manual and its reference pages. The local PR Lens CLI prints both. The bundle sits beside this skill, in the `pr-lens` folder: set `PR_LENS` to the absolute path of `../pr-lens/pr-lens.mjs`, resolved from this file, not from the repository you are mapping. Installed on its own instead, use a `pr-lens` already on `PATH` in place of `node "$PR_LENS"`. With neither, build the bundle from a PR Lens checkout and link it as an omp plugin; do not download one.
 
 ```bash
 node "$PR_LENS" skill
