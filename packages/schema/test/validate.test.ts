@@ -26,7 +26,23 @@ describe("graph document validation", () => {
     expect(result.value.flows).toEqual([]);
     expect(result.value.views).toEqual([]);
     expect(result.value.nodes[0]?.badges).toEqual([]);
-    expect(result.value.provenance.repo.host).toBe("github.com");
+    expect(result.value.provenance.repo).toEqual({
+      owner: "coldteadotai",
+      name: "pr-lens",
+      host: "github.com",
+    });
+  });
+
+  it("accepts a local repository that has no forge", () => {
+    const doc = clone(minimalGraphInput);
+    doc.provenance = {
+      ...doc.provenance,
+      repo: { kind: "local", name: "topic-demo" },
+    };
+
+    const result = safeParseGraphDoc(doc);
+    if (!result.ok) throw result.error;
+    expect(result.value.provenance.repo).toEqual({ kind: "local", name: "topic-demo" });
   });
 
   it("names the node and the lane when a lane reference is broken", () => {

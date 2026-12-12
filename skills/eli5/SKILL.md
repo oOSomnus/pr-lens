@@ -1,19 +1,26 @@
 ---
 name: eli5
-description: "WHAT: Explains a codebase, a folder, a feature, a command or a pull request to someone who knows nothing about it, as a PR Lens canvas whose walkthrough builds the picture one part at a time. WHEN: /eli5 <thing>, or asked to explain code simply, for a beginner, a new hire, a non-engineer, or 'like I'm five'. KEYWORDS: eli5, explain like I'm five, explain simply, beginner, onboarding, walkthrough, diagram, PR Lens"
+description: "WHAT: Explains a codebase, a folder, a feature, a command or a code change to someone who knows nothing about it, as a local PR Lens report whose walkthrough builds the picture one part at a time. WHEN: /eli5 <thing>, or asked to explain code simply, for a beginner, a new hire, a non-engineer, or 'like I'm five'. KEYWORDS: eli5, explain like I'm five, explain simply, beginner, onboarding, walkthrough, diagram, PR Lens"
 ---
 
 # eli5
 
 Explain like I'm someone who knows nothing about this code: one sentence, then one part at a time, until the whole picture is on screen and the reader already knows every part of it.
 
-A reader who knows nothing cannot take in a diagram. They can take in two boxes and an arrow. So the canvas starts with two boxes and grows. The whole picture is the last thing they see, not the first, and by then it holds nothing new.
+A reader who knows nothing cannot take in a diagram. They can take in two boxes and an arrow. So the report starts with two boxes and grows. The whole picture is the last thing they see, not the first, and by then it holds nothing new.
 
-You write one graph document. Its views are the growing pictures, its walkthrough plays them in order, and PR Lens draws them. The reader opens a link and presses play. There is no page, no list, no paragraph.
+You write one graph document. Its views are the growing pictures, its walkthrough plays them in order, and PR Lens draws them. The reader opens a local file and presses play. There is no hosted page, no account and no paragraph.
 
 ## What you need
 
-The PR Lens manual and its reference pages. The PR Lens CLI prints both. Run `npx @coldtea/pr-lens-cli@latest skill`, then `npx @coldtea/pr-lens-cli@latest skill references`, and read both before your first document. The manual's rules hold here except where this page marks an **Override**.
+The PR Lens manual and its reference pages. The local PR Lens CLI prints both. Set `PR_LENS` to the `pr-lens.mjs` bundle beside the installed pr-lens skill, or use a `pr-lens` already on `PATH` in place of `node "$PR_LENS"`:
+
+```bash
+node "$PR_LENS" skill
+node "$PR_LENS" skill references
+```
+
+Read both before your first document. The manual's rules hold here except where this page marks an **Override**.
 
 ## Operating manual
 
@@ -25,11 +32,11 @@ The PR Lens manual and its reference pages. The PR Lens CLI prints both. Run `np
 2. **Cut to the path.** For a feature, trace the one path input takes to output. For a whole codebase, first list the 3 to 5 things a person does with the product, then trace the path of the main one: the thing the product is named after or sold on, or the one with the most code on it. The parts on that path are the diagram: 4 to 10 nodes, 2 to 5 lanes. Helpers, config, types and tests stay out. When two entry points converge on the same code, draw the point where they meet and name both in its body; do not drop one.
 
 3. **Write `.pr-lens/graph.json`.** Follow `references/graph-document.md`, plus these rules:
-   - **Override, provenance.** The schema requires it. Take the remote from `git remote get-url origin`. `https://github.com/acme/mail.git` and `git@github.com:acme/mail.git` both become `{ "owner": "acme", "name": "mail", "host": "github.com" }`. Put the current `HEAD` sha in both `base.sha` and `head.sha`. The parser rule about "a patch whose two commits are the same" is about `patch`, not `provenance`, so this validates.
+   - **Override, provenance.** The schema requires it. Use the checkout directory name from `basename "$(git rev-parse --show-toplevel)"`, within 128 characters: `{ "kind": "local", "name": "<checkout name>" }` with no owner or host. Put the current `HEAD` sha in both `base.sha` and `head.sha`. The parser rule about "a patch whose two commits are the same" is about `patch`, not `provenance`, so this validates.
    - Lanes are places the reader can picture, left to right in the order the path runs: "your browser", "the website", "the mail company", "your reader". Not the folder tree. Set `order`. A database or queue the path touches more than once is not a place on the path; put it in the lane of the code that owns it.
    - The first node is the reader, or the thing the reader touches: "You write the email". The reader must find themself on the first picture. Use `kind: "external"` for a person; the schema has no person kind.
    - Node `label` is what the part does, in three words or fewer. The real name goes in `subtitle`, the file in `files`.
-   - **Override, deltas.** Every `delta` is `unchanged` unless the thing is a pull request.
+   - **Override, deltas.** Every `delta` is `unchanged`. There is no diff to annotate.
    - No `stats`. There is no diff to count.
    - Exactly one edge with `emphasis: "hero"`: the hand-off the answer sentence is about, the one edge that, if removed, would make the sentence false. Set `animated: true` on every edge along the path.
    - One flow when the path is a sequence, which it nearly always is. Flow step labels are what is passed, in plain words.
@@ -44,28 +51,25 @@ The PR Lens manual and its reference pages. The PR Lens CLI prints both. Run `np
    - Name views by what is on them: `you-and-the-editor`, `plus-the-queue`, `the-whole-thing`.
 
 5. **Write the walkthrough. One step per growing view, then the flow, then the whole.** Count first: growing views plus 1 to 2 flow steps plus 1 closing step, at most 9. With 10 nodes that means 3 to 5 growing views, so grow by 2 or 3 at a time, not 1.
-   - **Override, headings.** A heading says what happens, not what changed: "The website packs your email". No step numbers; the canvas counts.
+   - **Override, headings.** A heading says what happens, not what changed: "The website packs your email". No step numbers; the report counts.
    - `body`: one line, up to 140 characters, that a smart twelve-year-old reads once. What happens, then what it means. Numbers as digits.
    - Step 1 stages view 1, focus left out, heading is the answer sentence, body introduces the two parts: "This is you, and the screen you write in. Everything starts here."
    - Each next step stages the next growing view and focuses only the new nodes with `{ "kind": "selection", "nodes": [...] }`. The body says what the new part does, and only that.
    - After the last growing view, stage the flow with `{ "kind": "flow", "flow": "<id>" }` for 1 to 2 steps that follow the sequence, focusing `messages`. Where things go wrong is one of these steps, in matter-of-fact words; focus the message that comes right before the failure, since a happy-path flow has no failure message of its own. Do not invent a message for it.
    - The whole-thing view carries two steps: one that introduces the nodes it adds, with focus, and the closing step. The closing step stages the whole-thing view, focus left out, heading is the answer sentence again, body adds one number the reader now understands: "1 email in, 2,000 emails out, 1 request to Postmark."
 
-6. **Validate, render, push.**
+6. **Validate and render the local report.**
 
    ```bash
-   npx @coldtea/pr-lens-cli@latest validate .pr-lens/graph.json
-   npx @coldtea/pr-lens-cli@latest render .pr-lens/graph.json --theme light
-   npx @coldtea/pr-lens-cli@latest canvas push .pr-lens/<drawing>/drawn.graph.json
+   node "$PR_LENS" validate .pr-lens/graph.json
+   node "$PR_LENS" render .pr-lens/graph.json --report
    ```
 
-   `render` prints the folder it drew into, named after the document's title. Push the `drawn.graph.json` in that folder. A bare `canvas push` stops when `.pr-lens/` holds more than one drawing.
+   `render` prints the folder it drew into and a `Report:` file URL. Open that URL locally. Fix every failure and validate again. Do not delete the element a failure names; fix the reference.
 
-   Fix every failure and validate again. Do not delete the element a failure names; fix the reference. `canvas push` prints the view link, `https://prlens.dev/c/{id}`, and an embed link. The view link is the deliverable.
+7. **Open it and stop.** If this harness can open a local file in a browser, open the report. Reply with the answer sentence and the local report path, on two lines. Nothing else: no step list, no file list, no summary of what you did. If the person who asked wants a report or a comparison, that is a second request, answered after this one.
 
-7. **Open it and stop.** If this harness can open a browser, open the view link. Reply with the answer sentence and the link, on two lines. Nothing else: no step list, no file list, no summary of what you did. If the person who asked wants a report or a comparison, that is a second request, answered after this one.
-
-A follow-up question about the canvas is answered on the canvas: `npx @coldtea/pr-lens-cli@latest canvas open .pr-lens/<drawing>/drawn.graph.json` once, then `canvas answer` with `--drawing` and the same path, as "Answering beside an open canvas" in the pr-lens skill says. Keep the same plain words there.
+A follow-up question about the same drawing is answered by editing the document, validating it and running `node "$PR_LENS" render .pr-lens/graph.json --report` again, then reloading the local page. Keep the same plain words.
 
 ## Words
 

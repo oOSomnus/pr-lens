@@ -2,7 +2,7 @@ import type { Lens, PrLensSchemaError } from "@coldtea/pr-lens-schema";
 import type { Diff } from "./git.js";
 
 export type PromptContext = {
-  repo: { owner: string; name: string };
+  repo: string;
   base: { sha: string; ref: string | undefined };
   head: { sha: string; ref: string | undefined };
   diff: Diff;
@@ -54,7 +54,7 @@ const fileList = (diff: Diff): string =>
 
 export const buildExtractionPrompt = (context: PromptContext, jsonSchema: string): string =>
   [
-    `Repository: ${context.repo.owner}/${context.repo.name}`,
+    `Repository: ${context.repo}`,
     `Base commit: ${context.base.sha}${context.base.ref ? ` (${context.base.ref})` : ""}`,
     `Head commit: ${context.head.sha}${context.head.ref ? ` (${context.head.ref})` : ""}`,
     `Lenses to fill: ${context.lenses.join(", ")} — exactly these, and no others. Anything needing a lens that is not listed is out of scope for this document.`,

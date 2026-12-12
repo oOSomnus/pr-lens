@@ -42,9 +42,11 @@ test("the skill declares a name and the situations it is for", () => {
   expect(declared).toHaveProperty("description");
 });
 
-test("the installed skill sends an agent to the CLI for the manual and its references", () => {
-  expect(skill).toMatch(/npx @coldtea\/pr-lens-cli@latest skill +#/);
-  expect(skill).toMatch(/npx @coldtea\/pr-lens-cli@latest skill references +#/);
+test("the installed skill sends an agent to the local bundle for the manual and its references", () => {
+  expect(skill).toContain("pr-lens.mjs");
+  expect(skill).toMatch(/pr-lens\.mjs"? skill +#/);
+  expect(skill).toMatch(/pr-lens\.mjs"? skill references +#/);
+  expect(skill).not.toContain("npx @coldtea");
 });
 
 test("every reference page the manual names exists", async () => {
@@ -70,6 +72,24 @@ test("no page names a file inside node_modules", () => {
   for (const page of [skill, manual, graphGuide, configGuide]) {
     expect(page).not.toContain("node_modules/");
   }
+});
+
+test("every documented command runs the bundle beside the skill", async () => {
+  const eli5 = await readFile(
+    new URL("../../../skills/eli5/SKILL.md", import.meta.url),
+    "utf8",
+  );
+
+  for (const page of [manual, graphGuide, configGuide, eli5]) {
+    for (const block of fenced(page, "bash")) {
+      expect(block).not.toMatch(
+        /^\s*pr-lens\s+(analyze|render|skill|validate)\b/m,
+      );
+    }
+  }
+
+  expect(manual).toContain('node "$PR_LENS" validate');
+  expect(eli5).toContain('node "$PR_LENS" render');
 });
 
 test("the worked example the skill ships is the contract's own, and it validates", async () => {

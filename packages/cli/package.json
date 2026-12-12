@@ -42,7 +42,8 @@
     "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "bundle": "esbuild dist/bin.js --bundle --platform=node --format=esm --target=node20.11 --legal-comments=eof --banner:js=\"import { createRequire as createBundleRequire } from 'node:module'; const require = createBundleRequire(import.meta.url);\" --outfile=dist/pr-lens.mjs"
   },
   "dependencies": {
     "@coldtea/pr-lens-renderer": "workspace:^",
@@ -53,6 +54,7 @@
   },
   "devDependencies": {
     "@types/node": "^20.19.0",
+    "esbuild": "0.28.2",
     "typescript": "7.0.2",
     "vitest": "4.1.12"
   }

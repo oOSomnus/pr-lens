@@ -96,6 +96,9 @@ importers:
       '@types/node':
         specifier: ^20.19.0
         version: 20.19.43
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       typescript:
         specifier: 7.0.2
         version: 7.0.2

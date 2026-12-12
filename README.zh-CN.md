@@ -18,23 +18,28 @@
   在实时画布中打开即可跟随导览查看，也可以让编码智能体带你了解任何代码库。
 </p>
 
-<p align="center">
-  <a href="https://github.com/apps/coldtea-pr-lens"><img alt="安装 GitHub App" src="https://img.shields.io/badge/GitHub%20App-install-3fb950?style=flat-square&logo=github&logoColor=white&labelColor=21262d"></a>
-  <a href="https://www.npmjs.com/package/@coldtea/pr-lens-cli"><img alt="npm 上的 CLI" src="https://img.shields.io/npm/v/%40coldtea%2Fpr-lens-cli?style=flat-square&logo=npm&logoColor=white&label=cli&labelColor=21262d&color=21262d"></a>
-  <a href="https://discord.gg/nTEFnmBQMJ"><img alt="加入 Discord" src="https://img.shields.io/badge/Discord-join-5865F2?style=flat-square&logo=discord&logoColor=white&labelColor=21262d"></a>
-  <a href="https://prlens.dev"><img alt="prlens.dev" src="https://img.shields.io/badge/website-prlens.dev-21262d?style=flat-square&labelColor=21262d"></a>
-  <a href="LICENSE"><img alt="MIT 许可证" src="https://img.shields.io/github/license/coldteadotai/pr-lens?style=flat-square&labelColor=21262d&color=21262d"></a>
-</p>
+## 本地快速开始
 
-<h3 align="center"><a href="https://github.com/apps/coldtea-pr-lens">安装 GitHub App</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="https://skills.sh/coldteadotai/pr-lens">安装 Skill</a></h3>
+映射本地检出的全部功能都在本机运行，不需要账号、远端或托管服务。
 
-<p align="center">
-  <sub>也支持 <a href="https://prlens.dev/gitlab">GitLab</a> 和 <a href="https://prlens.dev/bitbucket">Bitbucket</a></sub>
-</p>
+```bash
+pnpm install --offline --frozen-lockfile # 需要已填充的 pnpm store
+pnpm bundle:offline
+node packages/cli/dist/pr-lens.mjs --help
+```
 
-<p align="center">
-  <sub>开源项目免费 &nbsp;&nbsp;·&nbsp;&nbsp; 也可以让编码智能体生成地图： <code>npx skills add coldteadotai/pr-lens</code></sub>
-</p>
+让编码智能体映射本地分支，或自己运行：
+
+```bash
+node packages/cli/dist/pr-lens.mjs validate .pr-lens/graph.json
+node packages/cli/dist/pr-lens.mjs render .pr-lens/graph.json --report
+```
+
+`render --report` 会在 SVG 旁写出 `index.html`，用浏览器打开这个 `file://` 地址即可查看全部图示、逐步导览和数据流载荷。
+
+迁移到离线机器时，复制 `packages/cli/dist/pr-lens.mjs` 和 `skills/` 下的技能目录即可。那台机器只需要 Node 20.11 或更高版本和 Git，不需要 `node_modules` 或 pnpm。
+
+托管的 GitHub App、GitLab 组件和 Bitbucket pipe 仍然可选，本地流程不需要它们。
 
 <p align="center">
   <picture>
@@ -297,11 +302,11 @@ PR Lens 支持这三个平台。在 GitHub 上安装 App；在 GitLab 流水线�
 
 ## 配置
 
-通过 `.github/pr-lens.yml` 调整 PR Lens 的行为。GitLab 和 Bitbucket 没有 `.github/` 目录时，也可以使用 `.gitlab/pr-lens.yml` 或仓库根目录的 `pr-lens.yml`，作用相同。[配置参考](packages/schema#repository-config)列出了各项设置、默认值和示例。
+在仓库根目录添加 `pr-lens.yml` 调整 PR Lens 的行为。已有的 `.github/pr-lens.yml` 和 `.gitlab/pr-lens.yml` 仍会优先被发现。[配置参考](packages/schema#repository-config)列出了各项设置、默认值和示例。
 
 ### 修正名称和错误
 
-使用 CLI 生成地图时，把修正写入 `.github/pr-lens.yml`，不要直接编辑生成的 SVG 文件：
+使用 CLI 生成地图时，把修正写入 `pr-lens.yml`，不要直接编辑生成的文件：
 
 ```yaml
 schemaVersion: 0.1.0
@@ -319,7 +324,7 @@ map:
 
 ## 其他运行方式
 
-多数用户使用 App 即可。需要在自己的 CI 中运行、使用自己的模型，或在创建拉取请求前生成地图时，可以选择下面的方式。
+上面的本地流程是默认方式。下面的选项用于托管 CI 和托管 App；映射本地分支不需要其中任何一个。
 
 <details open>
 <summary><b>通过编码智能体</b></summary>
@@ -335,28 +340,35 @@ map:
   <br>
 </p>
 
+构建便携包，并把两个技能和 bundle 一起放进本地智能体技能目录：
+
 ```bash
-npx skills add coldteadotai/pr-lens
+pnpm bundle:offline
+skills_dir=~/.agents/skills   # omp 使用 ~/.omp/agent/skills
+mkdir -p "$skills_dir/pr-lens" "$skills_dir/eli5"
+cp -r skills/pr-lens/. "$skills_dir/pr-lens/"
+cp -r skills/eli5/. "$skills_dir/eli5/"
+cp packages/cli/dist/pr-lens.mjs "$skills_dir/pr-lens/"
 ```
 
 然后向编码智能体提出类似这样的请求：
 
-> 用 PR Lens 为你刚完成的改动生成地图，并附到拉取请求中。
+> 用 PR Lens 为当前本地分支的改动生成地图，并打开报告。
 
-智能体读取 diff 并编写地图文档，然后运行 `npx @coldtea/pr-lens-cli validate`，直到文档通过所有检查。接着渲染地图，并用 `gh pr create --attach` 将其加入拉取请求描述，创建 PR 时即可看到。如果地图中的名称有误，Skill 会指导智能体修改 `.github/pr-lens.yml`，而不是编辑生成的文件。详情见 [`packages/agent-skill`](packages/agent-skill)。
+智能体读取本地 diff 并编写地图文档，通过技能旁的 bundle 反复校验，直到文档通过全部检查，然后用 `--report` 渲染并打开本地 `index.html`。如果地图中的名称有误，Skill 会指导智能体修改 `pr-lens.yml`，而不是编辑生成的文件。详情见 [`packages/agent-skill`](packages/agent-skill)。
 
 也可以把下面的提示词交给智能体，让它协助完成配置：
 
 ```text
-Set up PR Lens for me. It maps how code changes touch the system and how data flows through it.
+Set up PR Lens locally for me. It maps how code changes touch the system and how data flows through it.
 
-1. Install the agent skill: `npx skills add coldteadotai/pr-lens`.
+1. Build the local bundle with `pnpm bundle:offline` and make sure the `pr-lens` and `eli5` skill folders are in my local agent skill directory.
 
-2. Help me install the GitHub App at https://github.com/apps/coldtea-pr-lens on every repository where I review pull requests. It posts one comment per pull request and updates that comment on every push. It does not need a model key from me.
+2. Map the change on this local branch with PR Lens.
 
-3. If I'd rather run it from CI with my own model key, offer the Action instead: `.github/workflows/pr-lens.yml` using `coldteadotai/pr-lens/packages/action@v0`, with the key saved as a repository secret. It works with any service that speaks `/chat/completions`, such as OpenAI or Gemini.
+3. Validate the document, render it with `--report`, and open the local index.html.
 
-4. Then test it: map the latest change in this repository and show me the SVGs or the canvas.
+4. Do not fetch a package, open a hosted canvas, or ask for an account or API key.
 ```
 
 </details>
@@ -451,32 +463,25 @@ Bitbucket 以普通 Markdown 显示评论，不支持折叠区域或明暗主题
 <summary><b>通过 CLI</b> · 在本地逐步运行</summary>
 <br>
 
-CLI 支持在本地逐步执行其他运行方式中的操作。只有 `analyze` 会调用模型，它通过环境变量读取密钥，不接受密钥命令行参数：
+内置 CLI 支持在本地逐步执行其他运行方式中的操作。下面每条命令都不需要远端或账号；只有 `analyze` 会调用模型，而且可以指向本机服务：
 
 ```bash
-export GEMINI_API_KEY=…    # the default provider; OPENAI_API_KEY with --provider openai
+# 读取 diff 并生成图文档；基准是本地 merge base，不会 fetch。
+node packages/cli/dist/pr-lens.mjs analyze --base main
 
-# Diff in, graph document out — measured against the merge base, not the branch tip.
-npx @coldtea/pr-lens-cli analyze --base origin/main
+# 生成明暗 SVG，并写出包含全部图示和载荷的本地报告。
+node packages/cli/dist/pr-lens.mjs render .pr-lens/graph.json --report
 
-# The document as light and dark SVGs, plus the manifest a comment is built from.
-# Each drawing lands in its own directory under .pr-lens/, named after its title.
-npx @coldtea/pr-lens-cli render .pr-lens/graph.json
+# 校验任意 PR Lens 文档，一次报告全部问题。
+node packages/cli/dist/pr-lens.mjs validate .pr-lens/graph.json pr-lens.yml
 
-# The pull request comment as markdown, on stdout. Posting is your business.
-npx @coldtea/pr-lens-cli comment --graph .pr-lens/<drawing>/drawn.graph.json --manifest .pr-lens/<drawing>/manifest.json \
-  --asset-base-url https://raw.githubusercontent.com/owner/repo/pr-lens/42
-
-# Any PR Lens document, checked against the contract — every problem, not just the first.
-npx @coldtea/pr-lens-cli validate .pr-lens/graph.json .github/pr-lens.yml
-
-# After the merge: the pull-request document as a stored map of the system, worth committing.
-npx @coldtea/pr-lens-cli export .pr-lens/graph.json -o .github/pr-lens.map.json
+# 生成适合提交的系统映射文件，默认使用本地映射 ID。
+node packages/cli/dist/pr-lens.mjs export .pr-lens/graph.json -o pr-lens.map.json
 ```
 
-所有产物都写入 `.pr-lens/`，CLI 首次写入时会将该目录加入 `.gitignore`。这些文件可以随时根据 diff 重新生成，适合作为临时产物保留；需要提交的是 `export` 生成的映射文件。可以用 `--out` 指定其他输出位置。
+所有产物都写入 `.pr-lens/`，CLI 会把该目录加入 `.gitignore`。这些文件可以随时根据 diff 重新生成，适合作为临时产物；需要提交的是 `export` 生成的映射文件。报告会打印 `file://` 地址，用浏览器直接打开即可。可以用 `--out` 指定其他输出位置。
 
-使用 `comment --target gitlab` 或 `--target bitbucket` 可以生成适合相应平台的评论。`analyze` 会根据 Git remote 判断平台。接入 Ollama、DeepSeek、OpenRouter 或其他兼容 `/chat/completions` 的服务时，传入 `--provider openai-compatible --base-url <url>`。全部命令、修正规则文件，以及可供脚本判断的错误码见 [`packages/cli`](packages/cli)。
+需要模型时，用 `--provider openai-compatible --base-url <url>` 指向本地端点，或显式选择云端提供商。全部命令和修正规则文件见 [`packages/cli`](packages/cli)。
 
 </details>
 
@@ -487,12 +492,12 @@ npx @coldtea/pr-lens-cli export .pr-lens/graph.json -o .github/pr-lens.map.json
 创建拉取请求之前，也可以在本地生成地图，先检查自己的改动：
 
 ```bash
-npx @coldtea/pr-lens-cli analyze --base origin/main
-npx @coldtea/pr-lens-cli render .pr-lens/graph.json
-open .pr-lens/*-dark-*.svg    # macOS; the SVGs are self-contained, any browser reads them
+node packages/cli/dist/pr-lens.mjs analyze --base main
+node packages/cli/dist/pr-lens.mjs render .pr-lens/graph.json --report
+open .pr-lens/*/index.html    # macOS；报告是本地文件
 ```
 
-审查智能体生成的代码时，也可以一边阅读 diff，一边让编写代码的智能体生成地图。安装 Skill 后，告诉它“用 PR Lens 渲染这次改动并打开 SVG”，即可在创建 PR 前结合地图查看 diff。
+审查智能体生成的代码时，也可以一边阅读 diff，一边让编写代码的智能体生成地图。安装 Skill 后，告诉它“用 PR Lens 渲染这次改动并打开报告”，即可在创建 PR 前结合地图查看 diff。
 
 </details>
 

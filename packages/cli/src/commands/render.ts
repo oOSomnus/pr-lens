@@ -8,6 +8,7 @@ import {
 } from "@coldtea/pr-lens-renderer";
 import { assertNever, safeParseGraphDoc, type Config, type GraphDoc } from "@coldtea/pr-lens-schema";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { expectOne, parseOptions, readBoolean, readString } from "../args.js";
 import { discoverConfig, loadConfig } from "../config-file.js";
 import { unmatchedCorrections } from "../corrections.js";
@@ -17,6 +18,7 @@ import { repositoryRoot } from "../git.js";
 import { writeJsonFile, writeTextFile } from "../io.js";
 import type { Terminal } from "../terminal.js";
 import { FALLBACK_SLUG, slugify, unicodeFallbackSlug } from "../slug.js";
+import { REPORT_NAME, renderReport } from "../report.js";
 import { DRAWN_NAME, prepareWorkspace, WORKSPACE_DIR } from "../workspace.js";
 
 /** Same title, same directory, so a redraw updates its canvas instead of minting one. */
@@ -51,7 +53,9 @@ theme, which a pull request comment plays in place of the top diagram.
                        neutral is the single self-contained render for a
                        surface that shows one image: GitLab and Bitbucket
       --config <file>  corrections to draw with (default the repository's, if any)
-      --no-config      ignore the repository's corrections`;
+      --no-config      ignore the repository's corrections
+      --report         also write index.html, one local page with every
+                       diagram, the walkthrough and the flow details`;
 
 const readThemes = (value: unknown): RenderThemes => {
   const theme = readString(value, "theme") ?? "both";
@@ -91,6 +95,7 @@ export const renderCommand = async (args: readonly string[], terminal: Terminal)
     theme: { type: "string" },
     config: { type: "string" },
     "no-config": { type: "boolean" },
+    report: { type: "boolean" },
   });
 
   const graph = await readGraphDoc(expectOne(positionals, "one graph document to render"));
@@ -163,7 +168,11 @@ export const renderCommand = async (args: readonly string[], terminal: Terminal)
   await writeJsonFile(join(out, MANIFEST), rendered.manifest);
 
   const diagrams = new Set(rendered.assets.map((asset) => asset.asset.view ?? asset.lens));
+  const report = readBoolean(values.report)
+    ? await writeTextFile(join(out, REPORT_NAME), renderReport(drawn, rendered.manifest))
+    : undefined;
   terminal.out(
     `✓ ${join(out, MANIFEST)} — ${rendered.assets.length} SVGs across ${diagrams.size} ${diagrams.size === 1 ? "diagram" : "diagrams"}${embeds}${configured === undefined ? "" : `, corrected by ${configured.path}`}`,
   );
+  if (report !== undefined) terminal.out(`Report: ${pathToFileURL(report).href}`);
 };

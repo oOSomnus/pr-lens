@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { dirname } from "node:path";
+import { basename, dirname } from "node:path";
 import { LENSES, PROVIDERS, type GraphDocInput, type Lens, type Provider } from "@coldtea/pr-lens-schema";
 import { writeJsonFile } from "../io.js";
 import { extractGraph } from "../extract.js";
@@ -19,6 +19,14 @@ const DEFAULT_OUT = `${WORKSPACE_DIR}/graph.json`;
 const DEFAULT_MAX_OUTPUT_TOKENS = 32_768;
 const DEFAULT_MAX_DIFF_BYTES = 400_000;
 const DEFAULT_TEMPERATURE = 0;
+const LOCAL_NAME_MAX = 128;
+
+const localRepoName = (root: string): string => {
+  const truncated = basename(root).slice(0, LOCAL_NAME_MAX);
+  const last = truncated.charCodeAt(truncated.length - 1);
+  const safe = last >= 0xd800 && last <= 0xdbff ? truncated.slice(0, -1) : truncated;
+  return safe === "" ? "local" : safe;
+};
 
 export const USAGE = `pr-lens analyze --base <ref> [options]
 
@@ -140,34 +148,52 @@ export const analyzeCommand = async (
   const temperature = readTemperature(values);
   const responseFormat = readResponseFormat(values);
 
+  const root = await repositoryRoot(repo);
   const slugOption = readString(values["repo-slug"], "repo-slug");
-  const detected = slugOption === undefined
-    ? await remoteSlug(repo, readString(values.remote, "remote") ?? "origin")
-    : parseRepoSlug(slugOption);
+  const explicitSlug = slugOption === undefined ? undefined : parseRepoSlug(slugOption);
+  if (slugOption !== undefined && explicitSlug === undefined)
+    throw new PrLensCliError(
+      "REPOSITORY_UNKNOWN",
+      `cannot read ${JSON.stringify(slugOption)} as a repository slug`,
+      "pass --repo-slug owner/name",
+    );
 
-  if (detected === undefined)
+  const remote = readString(values.remote, "remote");
+  const detected =
+    explicitSlug ??
+    (slugOption === undefined ? await remoteSlug(repo, remote ?? "origin") : undefined);
+  const forge = readForge(values);
+  const pr = values.pr === undefined ? undefined : readInt(values.pr, "pr", 0);
+  const local =
+    explicitSlug === undefined &&
+    detected === undefined &&
+    remote === undefined &&
+    forge === undefined &&
+    pr === undefined;
+
+  if (!local && detected === undefined)
     throw new PrLensCliError(
       "REPOSITORY_UNKNOWN",
       "cannot tell which repository this is",
       "pass --repo-slug owner/name, or add a git remote the CLI can read",
     );
 
-  const forge = readForge(values);
   // An owner/name slug carries no host, and parseRepoSlug fills in
   // github.com — which a non-GitHub forge would then dress in the wrong
   // URLs. Refusing beats a permalink that 404s in the reader's face.
-  if (forge !== undefined && forge !== "github" && slugOption !== undefined)
+  if (forge !== undefined && forge !== "github" && explicitSlug !== undefined)
     throw usageError(
       `--forge ${forge} cannot be combined with --repo-slug`,
       "an owner/name slug names no host; let the CLI read the git remote, which carries one",
     );
-  const slug = forge === undefined ? detected : { ...detected, provider: forge };
+  const slug = detected === undefined ? undefined : forge === undefined ? detected : { ...detected, provider: forge };
+  const repositoryName = slug === undefined ? localRepoName(root) : `${slug.owner}/${slug.name}`;
 
   const configPath = readString(values.config, "config");
   const configured: LoadedConfig | undefined = readBoolean(values["no-config"])
     ? undefined
     : configPath === undefined
-      ? await discoverConfig(await repositoryRoot(repo))
+      ? await discoverConfig(root)
       : await loadConfig(configPath);
 
   const requestedLenses = readLenses(values);
@@ -186,7 +212,7 @@ export const analyzeCommand = async (
     );
 
   const promptContext = {
-    repo: { owner: slug.owner, name: slug.name },
+    repo: repositoryName,
     base: { sha: comparedAgainst, ref: baseCommit.ref },
     head: { sha: headCommit.sha, ref: headCommit.ref },
     diff,
@@ -216,14 +242,16 @@ export const analyzeCommand = async (
     return;
   }
 
-  const pr = values.pr === undefined ? undefined : readInt(values.pr, "pr", 0);
   const pullRequest =
-    pr === undefined
+    pr === undefined || slug === undefined
       ? undefined
       : { number: pr, url: pullRequestUrl(slug, pr) };
 
   const provenance: GraphDocInput["provenance"] = {
-    repo: { owner: slug.owner, name: slug.name, host: slug.host },
+    repo:
+      slug === undefined
+        ? { kind: "local", name: repositoryName }
+        : { owner: slug.owner, name: slug.name, host: slug.host },
     base: { sha: comparedAgainst, ref: baseCommit.ref },
     head: { sha: headCommit.sha, ref: headCommit.ref },
     ...(pullRequest === undefined ? {} : { pullRequest }),

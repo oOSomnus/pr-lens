@@ -57,30 +57,55 @@
       "type": "object",
       "properties": {
         "repo": {
-          "type": "object",
-          "properties": {
-            "owner": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "local"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              },
+              "required": [
+                "kind",
+                "name"
+              ],
+              "additionalProperties": false,
+              "description": "A repository read from a local checkout, with no forge or owner."
             },
-            "name": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "host": {
-              "default": "github.com",
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+            {
+              "type": "object",
+              "properties": {
+                "owner": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "host": {
+                  "default": "github.com",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              },
+              "required": [
+                "owner",
+                "name"
+              ],
+              "additionalProperties": false,
+              "description": "An owner and repository name on a forge."
             }
-          },
-          "required": [
-            "owner",
-            "name"
-          ],
-          "additionalProperties": false
+          ]
         },
         "base": {
           "type": "object",

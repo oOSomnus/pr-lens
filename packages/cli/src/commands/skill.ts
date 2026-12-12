@@ -10,7 +10,7 @@ import {
 export const USAGE = `pr-lens skill [references]
 
 Print detailed instructions for coding agents to create, validate, render, and
-share PR Lens diagrams. This long, agent-facing document is written to stdout.
+open a local PR Lens report. This long, agent-facing document is written to stdout.
 Use pr-lens --help for a short command overview. Pass references for the
 configuration format, graph-document specification, and a complete example.`;
 

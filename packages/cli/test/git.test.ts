@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
@@ -21,7 +21,13 @@ test("collectDiff preserves a Chinese filename in the file list and patch", asyn
     await git(repo, ["add", "--", path]);
     await commit("Update payment flow");
 
+    const helper = join(repo, "external-diff.sh");
+    await writeFile(helper, "#!/bin/sh\necho EXTERNAL-DIFF\n", "utf8");
+    await chmod(helper, 0o755);
+    await git(repo, ["config", "--local", "diff.external", helper]);
+
     const diff = await collectDiff(repo, "HEAD^", "HEAD", 100_000);
+    expect.soft(diff.patch).not.toContain("EXTERNAL-DIFF");
     expect.soft(diff.files).toEqual([{ path, additions: 1, deletions: 1 }]);
     expect.soft(diff.patch).toContain(`diff --git a/${path} b/${path}`);
     expect((await git(repo, ["config", "--local", "--get", "core.quotePath"])).trim()).toBe("true");

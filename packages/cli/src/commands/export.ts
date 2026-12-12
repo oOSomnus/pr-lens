@@ -1,11 +1,25 @@
+import { contentHash } from "@coldtea/pr-lens-renderer";
+import { Id, type GraphDoc } from "@coldtea/pr-lens-schema";
 import { expectOne, parseOptions, readString } from "../args.js";
 import { invalidDocument, readGraphDoc } from "../document.js";
 import { PrLensCliError, usageError } from "../errors.js";
 import { writeJsonFile } from "../io.js";
+import { slugify } from "../slug.js";
 import { toStoredMap } from "../snapshot.js";
 import type { Terminal } from "../terminal.js";
 
-const DEFAULT_OUT = ".github/pr-lens.map.json";
+const HOSTED_DEFAULT_OUT = ".github/pr-lens.map.json";
+const LOCAL_DEFAULT_OUT = "pr-lens.map.json";
+
+const repositoryName = (repo: GraphDoc["provenance"]["repo"]): string =>
+  "kind" in repo ? repo.name : `${repo.owner}/${repo.name}`;
+
+const repositoryId = (repo: GraphDoc["provenance"]["repo"]): string => {
+  if (!("kind" in repo)) return `${repo.owner}/${repo.name}`;
+  return Id.safeParse(repo.name).success
+    ? repo.name
+    : `${slugify(repo.name)}-${contentHash(repo.name).slice(0, 16)}`;
+};
 
 export const USAGE = `pr-lens export <graph.json> [options]
 
@@ -17,8 +31,10 @@ The map is a snapshot, not a source of truth — nothing reads it back into the
 pipeline. Committing it gives a repository something to read, to diff, and to
 hand an agent.
 
-  -o, --out <file>   where to write it (default ${DEFAULT_OUT})
-      --id <id>      map id, so a patch can name it (default <owner>/<name>)
+  -o, --out <file>   where to write it (default ${LOCAL_DEFAULT_OUT} for a
+                     local graph, ${HOSTED_DEFAULT_OUT} for a hosted one)
+      --id <id>      map id, so a patch can name it (default the repository
+                     name, or <owner>/<name> for a hosted repository)
       --sha <sha>    the commit it reflects, in full (default the document's head)`;
 
 export const exportCommand = async (args: readonly string[], terminal: Terminal): Promise<void> => {
@@ -36,10 +52,12 @@ export const exportCommand = async (args: readonly string[], terminal: Terminal)
     );
 
   const graph = await readGraphDoc(source);
-  const out = readString(values.out, "out") ?? DEFAULT_OUT;
+  const out =
+    readString(values.out, "out") ??
+    ("kind" in graph.provenance.repo ? LOCAL_DEFAULT_OUT : HOSTED_DEFAULT_OUT);
 
   const stored = toStoredMap(graph, {
-    id: readString(values.id, "id") ?? `${graph.provenance.repo.owner}/${graph.provenance.repo.name}`,
+    id: readString(values.id, "id") ?? repositoryId(graph.provenance.repo),
     sha: readString(values.sha, "sha") ?? graph.provenance.head.sha,
     generatedAt: new Date().toISOString(),
   });
@@ -56,6 +74,6 @@ export const exportCommand = async (args: readonly string[], terminal: Terminal)
 
   const written = await writeJsonFile(out, stored.value);
   terminal.out(
-    `✓ ${written} — stored map of ${stored.value.provenance.repo.owner}/${stored.value.provenance.repo.name} at ${stored.value.provenance.head.sha.slice(0, 7)} · ${stored.value.nodes.length} nodes, ${stored.value.edges.length} edges`,
+    `✓ ${written} — stored map of ${repositoryName(stored.value.provenance.repo)} at ${stored.value.provenance.head.sha.slice(0, 7)} · ${stored.value.nodes.length} nodes, ${stored.value.edges.length} edges`,
   );
 };
