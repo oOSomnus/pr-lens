@@ -19,6 +19,7 @@
     "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test",
     "bundle:offline": "pnpm run build && pnpm --filter @coldtea/pr-lens-cli run bundle",
+    "bundle:omp": "pnpm run bundle:offline && node packages/agent-skill/scripts/bundle-omp.mjs",
     "schema:emit": "pnpm --filter @coldtea/pr-lens-schema run schema:emit",
     "skill:sync": "pnpm --filter @coldtea/pr-lens-agent-skill run skill:sync",
     "release:cli": "pnpm verify && cd packages/cli && pnpm publish --access public",

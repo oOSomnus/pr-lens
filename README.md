@@ -356,6 +356,15 @@ cp -r skills/eli5/. "$skills_dir/eli5/"
 cp packages/cli/dist/pr-lens.mjs "$skills_dir/pr-lens/"
 ```
 
+On omp, skip the copy: build the plugin and link it once.
+
+```bash
+pnpm bundle:omp
+omp plugin link ./dist/pr-lens-omp
+```
+
+Start a new omp session in the repository you want to map, then run `/skill:pr-lens <what to map>` or `/skill:eli5 <what to explain>`; with skill commands turned off, ask in plain words. `link` registers the folder at user level, so a rebuild in place needs only a new session, while moving the folder needs a new link. A skill copied to `~/.omp/agent/skills/` under the same name hides the plugin's, so move the old copy out first. `omp plugin uninstall pr-lens-omp` removes the plugin and leaves the reports where they were written.
+
 Then ask your coding agent something like:
 
 > Map the change on this local branch with PR Lens and open the report.
