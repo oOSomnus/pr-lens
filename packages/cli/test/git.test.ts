@@ -36,6 +36,26 @@ test("collectDiff preserves a Chinese filename in the file list and patch", asyn
   }
 });
 
+test("an inherited GIT_DIR does not redirect reads to another repository", async () => {
+  const repo = await mkdtemp(join(tmpdir(), "pr-lens-git-"));
+  const other = await mkdtemp(join(tmpdir(), "pr-lens-git-other-"));
+  const inherited = process.env.GIT_DIR;
+  try {
+    await git(repo, ["init", "--template="]);
+    await git(other, ["init", "--template="]);
+    const root = (await git(repo, ["rev-parse", "--show-toplevel"])).trim();
+
+    process.env.GIT_DIR = join(other, ".git");
+
+    expect((await git(repo, ["rev-parse", "--show-toplevel"])).trim()).toBe(root);
+  } finally {
+    if (inherited === undefined) delete process.env.GIT_DIR;
+    else process.env.GIT_DIR = inherited;
+    await rm(repo, { recursive: true, force: true });
+    await rm(other, { recursive: true, force: true });
+  }
+});
+
 test.each([
   ["git@github.com:coldteadotai/pr-lens.git", "coldteadotai", "pr-lens", "github.com", "github"],
   ["https://github.com/coldteadotai/pr-lens.git", "coldteadotai", "pr-lens", "github.com", "github"],

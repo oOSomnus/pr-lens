@@ -9,7 +9,7 @@ Explain like I'm someone who knows nothing about this code: one sentence, then o
 
 A reader who knows nothing cannot take in a diagram. They can take in two boxes and an arrow. So the report starts with two boxes and grows. The whole picture is the last thing they see, not the first, and by then it holds nothing new.
 
-You write one graph document. Its views are the growing pictures, its walkthrough plays them in order, and PR Lens draws them. The reader opens a local file and presses play. There is no hosted page, no account and no paragraph.
+You write one graph document. Its views are the growing pictures, its walkthrough plays them in order, and PR Lens draws them. The reader opens a local file; the walkthrough plays on its own, with the step text beside it. There is no hosted page, no account and no paragraph.
 
 ## What you need
 

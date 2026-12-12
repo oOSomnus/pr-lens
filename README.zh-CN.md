@@ -28,11 +28,18 @@ pnpm bundle:offline
 node packages/cli/dist/pr-lens.mjs --help
 ```
 
-让编码智能体映射本地分支，或自己运行：
+让编码智能体映射本地分支，它会写出 `.pr-lens/graph.json`。然后校验并渲染这份文档：
 
 ```bash
 node packages/cli/dist/pr-lens.mjs validate .pr-lens/graph.json
 node packages/cli/dist/pr-lens.mjs render .pr-lens/graph.json --report
+```
+
+这两个命令都不会创建文档。`analyze` 可以从 diff 生成一份（见下文「通过 CLI」）；想先试渲染器，也可以复制仓库里的示例：
+
+```bash
+mkdir -p .pr-lens
+cp packages/agent-skill/references/example.graph.json .pr-lens/graph.json
 ```
 
 `render --report` 会在 SVG 旁写出 `index.html`，用浏览器打开这个 `file://` 地址即可查看全部图示、逐步导览和数据流载荷。
@@ -302,11 +309,11 @@ PR Lens 支持这三个平台。在 GitHub 上安装 App；在 GitLab 流水线�
 
 ## 配置
 
-在仓库根目录添加 `pr-lens.yml` 调整 PR Lens 的行为。已有的 `.github/pr-lens.yml` 和 `.gitlab/pr-lens.yml` 仍会优先被发现。[配置参考](packages/schema#repository-config)列出了各项设置、默认值和示例。
+在仓库根目录添加 `pr-lens.yml` 调整 PR Lens 的行为。已有的 `.github/pr-lens.yml` 和 `.gitlab/pr-lens.yml` 仍会优先被发现。CLI 只读取找到的第一个文件，不会合并；请编辑已经存在的那个文件，想在它旁边使用根目录文件时运行 `render --config pr-lens.yml`。[配置参考](packages/schema#repository-config)列出了各项设置、默认值和示例。
 
 ### 修正名称和错误
 
-使用 CLI 生成地图时，把修正写入 `pr-lens.yml`，不要直接编辑生成的文件：
+使用 CLI 生成地图时，把修正写入 `render` 实际加载的文件，不要直接编辑生成的文件：
 
 ```yaml
 schemaVersion: 0.1.0
@@ -355,7 +362,7 @@ cp packages/cli/dist/pr-lens.mjs "$skills_dir/pr-lens/"
 
 > 用 PR Lens 为当前本地分支的改动生成地图，并打开报告。
 
-智能体读取本地 diff 并编写地图文档，通过技能旁的 bundle 反复校验，直到文档通过全部检查，然后用 `--report` 渲染并打开本地 `index.html`。如果地图中的名称有误，Skill 会指导智能体修改 `pr-lens.yml`，而不是编辑生成的文件。详情见 [`packages/agent-skill`](packages/agent-skill)。
+智能体读取本地 diff 并编写地图文档，通过技能旁的 bundle 反复校验，直到文档通过全部检查，然后用 `--report` 渲染并打开本地 `index.html`。如果地图中的名称有误，Skill 会指导智能体修改 `render` 实际加载的配置文件，而不是编辑生成的文件。详情见 [`packages/agent-skill`](packages/agent-skill)。
 
 也可以把下面的提示词交给智能体，让它协助完成配置：
 
@@ -466,8 +473,12 @@ Bitbucket 以普通 Markdown 显示评论，不支持折叠区域或明暗主题
 内置 CLI 支持在本地逐步执行其他运行方式中的操作。下面每条命令都不需要远端或账号；只有 `analyze` 会调用模型，而且可以指向本机服务：
 
 ```bash
+# 兼容端点即使忽略鉴权，也需要非空密钥。
+export OPENAI_API_KEY=local
+
 # 读取 diff 并生成图文档；基准是本地 merge base，不会 fetch。
-node packages/cli/dist/pr-lens.mjs analyze --base main
+node packages/cli/dist/pr-lens.mjs analyze --base main \
+  --provider openai-compatible --base-url http://127.0.0.1:11434/v1 --model qwen3-coder
 
 # 生成明暗 SVG，并写出包含全部图示和载荷的本地报告。
 node packages/cli/dist/pr-lens.mjs render .pr-lens/graph.json --report
@@ -481,7 +492,7 @@ node packages/cli/dist/pr-lens.mjs export .pr-lens/graph.json -o pr-lens.map.jso
 
 所有产物都写入 `.pr-lens/`，CLI 会把该目录加入 `.gitignore`。这些文件可以随时根据 diff 重新生成，适合作为临时产物；需要提交的是 `export` 生成的映射文件。报告会打印 `file://` 地址，用浏览器直接打开即可。可以用 `--out` 指定其他输出位置。
 
-需要模型时，用 `--provider openai-compatible --base-url <url>` 指向本地端点，或显式选择云端提供商。全部命令和修正规则文件见 [`packages/cli`](packages/cli)。
+需要云端模型时，显式选择提供商并导出对应的密钥。全部命令和修正规则文件见 [`packages/cli`](packages/cli)。
 
 </details>
 
@@ -492,7 +503,9 @@ node packages/cli/dist/pr-lens.mjs export .pr-lens/graph.json -o pr-lens.map.jso
 创建拉取请求之前，也可以在本地生成地图，先检查自己的改动：
 
 ```bash
-node packages/cli/dist/pr-lens.mjs analyze --base main
+export OPENAI_API_KEY=local
+node packages/cli/dist/pr-lens.mjs analyze --base main \
+  --provider openai-compatible --base-url http://127.0.0.1:11434/v1 --model qwen3-coder
 node packages/cli/dist/pr-lens.mjs render .pr-lens/graph.json --report
 open .pr-lens/*/index.html    # macOS；报告是本地文件
 ```

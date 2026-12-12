@@ -1,6 +1,6 @@
 # Correcting the map: `pr-lens.yml`
 
-The generated document is regenerated on every run, so editing it is pointless. Corrections live in `pr-lens.yml` at the repository root, an overlay applied over fresh inference every time. Existing repositories may keep `.github/pr-lens.yml` or `.gitlab/pr-lens.yml`; the CLI still discovers those first, then the root file. Inference never writes back into this file, which is why a correction keeps holding as the code moves.
+The generated document is regenerated on every run, so editing it is pointless. Corrections live in the file `render` discovers: `.github/pr-lens.yml`, `.gitlab/pr-lens.yml` (either spelling takes `.yaml`), or `pr-lens.yml` at the root. That file is an overlay applied over fresh inference every time. Discovery takes the first file that exists and does not merge them, so edit the file already in the repository; to use the root file when another exists, pass `--config pr-lens.yml` to `render`. Inference never writes back into this file, which is why a correction keeps holding as the code moves.
 
 ```yaml
 schemaVersion: 0.3.1          # required
@@ -80,7 +80,9 @@ lenses: [architecture]
 ## Check it
 
 ```bash
-node "$PR_LENS" validate pr-lens.yml
+node "$PR_LENS" validate .github/pr-lens.yml   # the file discovery loads; use pr-lens.yml when it is the only one
 ```
+
+Validate the same file `render` loads. A valid root `pr-lens.yml` still does nothing while `.github/pr-lens.yml` exists.
 
 `render` reports any correction that changed nothing about the document it drew. That is a config that has drifted out of date, usually because the file a selector named has moved or gone. It is not an error and nothing stops, but it is worth fixing: a correction that matches nothing is a correction nobody is getting.

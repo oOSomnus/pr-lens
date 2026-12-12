@@ -67,9 +67,9 @@ The diagram lands in a local report, so `payload`, the sample request and respon
 
    For a follow-up, edit the document, validate it, render `--report` again and reload the page. The directory is reused while the title stays the same. The CLI adds `.pr-lens/` to the repository's `.gitignore`; none of the output belongs in a commit.
 
-5. **Fix the map with corrections, not by editing generated output.** The generated document is rebuilt on every run. Put corrections in root `pr-lens.yml` for local work; `.github/pr-lens.yml` is still discovered for existing repositories. `references/config.md` has the format.
+5. **Fix the map with corrections, not by editing generated output.** The generated document is rebuilt on every run. Put corrections in the file `render` loads: `.github/pr-lens.yml` or `.gitlab/pr-lens.yml` when one exists, otherwise root `pr-lens.yml`. Discovery takes the first file and does not merge them, so pass `--config pr-lens.yml` to use the root file anyway. `references/config.md` has the format.
 
-If a model is already running locally on an OpenAI-compatible endpoint, `node "$PR_LENS" analyze --base <ref> --provider openai-compatible --base-url http://127.0.0.1:<port>/v1 --model <name>` can fill steps 1 and 2. It sends the diff to that endpoint and nothing else. Skip it when no local model is running.
+If a model is already running locally on an OpenAI-compatible endpoint, `node "$PR_LENS" analyze --base <ref> --provider openai-compatible --base-url http://127.0.0.1:<port>/v1 --model <name>` can fill steps 1 and 2. It sends the diff to that endpoint and nothing else. The command still needs a nonempty key in `OPENAI_API_KEY`, even when the server does not check it: set it to a placeholder such as `local`. Skip it when no local model is running.
 
 ## What makes a document worth reading
 
@@ -92,7 +92,7 @@ Scope a child view by its nodes and edges, and leave `lanes` out. A lane in a sc
 
 ## Writing a walkthrough
 
-A walkthrough is a short guided tour of the diagrams. It has two to twelve steps. Each step shows one diagram, points at one part of it, and says a few words about it. The local report plays it, and the reader scrolls through it.
+A walkthrough is a short guided tour of the diagrams. It has two to twelve steps. Each step shows one diagram, points at one part of it, and says a few words about it. The local report shows the tour as one animated image, with the step list below it.
 
 The contract leaves a walkthrough optional. Write one anyway for anything that is not trivial: more than one diagram, a diagram with several changed parts, or any flow. Skip it only when the document is one small diagram whose single step would just repeat the title.
 
@@ -264,7 +264,7 @@ Seven rules cannot be expressed in JSON Schema and are checked only by the parse
 
 ## Fixing a map instead of writing one
 
-When someone says the diagram is wrong (a node is misnamed, a folder should not be on it, something sits in the wrong lane), do not edit the generated document. It is regenerated on every run. Write the correction into `pr-lens.yml` at the repository root, which is an overlay applied over fresh inference every time. Existing repositories may keep `.github/pr-lens.yml`; discovery prefers that path.
+When someone says the diagram is wrong (a node is misnamed, a folder should not be on it, something sits in the wrong lane), do not edit the generated document. It is regenerated on every run. Write the correction into the file `render` loads: `.github/pr-lens.yml` or `.gitlab/pr-lens.yml` when the repository has one, otherwise `pr-lens.yml` at the root. Discovery takes the first file and ignores the rest, so a root file next to an existing platform file changes nothing; pass `--config pr-lens.yml` to use it anyway.
 
 ```yaml
 schemaVersion: 0.3.1
@@ -279,7 +279,7 @@ map:
       lane: functions
 ```
 
-`references/config.md` has the full format and the recipes. Validate it the same way: `node "$PR_LENS" validate pr-lens.yml`.
+`references/config.md` has the full format and the recipes. Validate the file `render` will load, by its path: `node "$PR_LENS" validate .github/pr-lens.yml`, or swap in `pr-lens.yml` when the repository has no platform file.
 
 A `match` beginning with `id:` addresses one node exactly; anything else is a path glob matched against a node's file paths. Prefer the glob, because it keeps holding when the next run names the node differently. A lane pin may name a lane the document never declared: the band is created, and takes the id for its label, so give it one a reader would want to see.
 

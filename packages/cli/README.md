@@ -28,6 +28,8 @@ node packages/cli/dist/pr-lens.mjs analyze --base main --head HEAD \
   --provider openai-compatible --base-url http://127.0.0.1:11434/v1 --model qwen3-coder
 ```
 
+The compatible provider still reads a nonempty key from `OPENAI_API_KEY` when the endpoint ignores it, so export a placeholder such as `OPENAI_API_KEY=local`. `--api-key-env` names another variable when the placeholder lives under a different name.
+
 Cloud providers remain available if you choose them; nothing in the local report path needs one.
 
 Three request shapes are implemented rather than a list of vendors:
@@ -192,7 +194,7 @@ The sign-in lives in `~/.config/pr-lens/auth/`, one file per app and readable by
 
 ## Corrections
 
-A repository's `.github/pr-lens.yml` is picked up automatically by `render` and applied at draw time: renames, exclusions, lane pins, groupings. It is an overlay: inference never writes back into it, so a correction keeps holding as the code moves and the model renames things between runs, and the document on disk stays the record of what was inferred.
+`render` picks up the repository's config automatically and applies it at draw time: renames, exclusions, lane pins, groupings. Discovery takes the first of `.github/pr-lens.yml`, `.gitlab/pr-lens.yml`, `.gitlab/pr-lens.yaml`, `pr-lens.yml` or `pr-lens.yaml` that exists, and does not merge them, so corrections belong in the file it loads; pass `--config` to name another. It is an overlay: inference never writes back into it, so a correction keeps holding as the code moves and the model renames things between runs, and the document on disk stays the record of what was inferred.
 
 ```yaml
 schemaVersion: 0.1.0

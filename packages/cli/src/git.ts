@@ -8,18 +8,37 @@ const run = promisify(execFile);
 /** Large enough for any diff worth sending to a model; a bigger one is truncated anyway. */
 const MAX_GIT_OUTPUT_BYTES = 64 * 1024 * 1024;
 
+/**
+ * Git reads these before the working directory. An inherited one would point
+ * every command at another repository, so the child gets none of them.
+ */
+const GIT_LOCATION_ENV = [
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_INDEX_FILE",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_COMMON_DIR",
+] as const;
+
+const gitEnv = (): NodeJS.ProcessEnv => {
+  const env = { ...process.env };
+  for (const name of GIT_LOCATION_ENV) delete env[name];
+  return {
+    ...env,
+    GIT_NO_LAZY_FETCH: "1",
+    GIT_ALLOW_PROTOCOL: "",
+    GIT_TERMINAL_PROMPT: "0",
+  };
+};
+
 export const git = async (repo: string, args: readonly string[]): Promise<string> => {
   try {
     const { stdout } = await run("git", [...args], {
       cwd: repo,
       maxBuffer: MAX_GIT_OUTPUT_BYTES,
       encoding: "utf8",
-      env: {
-        ...process.env,
-        GIT_NO_LAZY_FETCH: "1",
-        GIT_ALLOW_PROTOCOL: "",
-        GIT_TERMINAL_PROMPT: "0",
-      },
+      env: gitEnv(),
     });
     return stdout;
   } catch (error) {

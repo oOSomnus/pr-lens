@@ -26,11 +26,18 @@ pnpm bundle:offline
 node packages/cli/dist/pr-lens.mjs --help
 ```
 
-Ask your coding agent to map a local branch, or run the loop yourself:
+Ask your coding agent to map a local branch; it writes `.pr-lens/graph.json`. Then check and draw that document:
 
 ```bash
 node packages/cli/dist/pr-lens.mjs validate .pr-lens/graph.json
 node packages/cli/dist/pr-lens.mjs render .pr-lens/graph.json --report
+```
+
+Neither command creates the document. `analyze` writes one from a diff (see "From the CLI" below), or copy the shipped example to try the renderer before you map anything:
+
+```bash
+mkdir -p .pr-lens
+cp packages/agent-skill/references/example.graph.json .pr-lens/graph.json
 ```
 
 `render --report` writes `index.html` beside the SVGs. Open that `file://` URL in a browser to read every diagram, the walkthrough and the flow payloads.
@@ -300,11 +307,11 @@ We ran the pull requests behind React Hooks, Node fetch and Kubernetes Ingress t
 
 ## Configuration
 
-Add a `pr-lens.yml` file at the top of the repo to change how PR Lens works. Existing `.github/pr-lens.yml` and `.gitlab/pr-lens.yml` files are still discovered first. The [configuration reference](packages/schema#repository-config) lists every setting, its default, and examples.
+Add a `pr-lens.yml` file at the top of the repo to change how PR Lens works. Existing `.github/pr-lens.yml` and `.gitlab/pr-lens.yml` files are still discovered first. The CLI reads the first file it finds and does not merge them, so edit the file that is already there; to use the root file beside one of those, run `render --config pr-lens.yml`. The [configuration reference](packages/schema#repository-config) lists every setting, its default, and examples.
 
 ### Fix names and mistakes
 
-When you map a change with the CLI, put your fixes in `pr-lens.yml`. Don't edit the generated files:
+When you map a change with the CLI, put your fixes in the file `render` loads. Don't edit the generated files:
 
 ```yaml
 schemaVersion: 0.1.0
@@ -353,7 +360,7 @@ Then ask your coding agent something like:
 
 > Map the change on this local branch with PR Lens and open the report.
 
-The agent reads the local diff and writes the map file. It runs the bundle beside the skill to validate until the file passes every check, then renders with `--report` and opens the local `index.html`. If a map gets a name wrong, the skill teaches the agent to fix `pr-lens.yml` instead of editing the generated files. See [`packages/agent-skill`](packages/agent-skill) for more.
+The agent reads the local diff and writes the map file. It runs the bundle beside the skill to validate until the file passes every check, then renders with `--report` and opens the local `index.html`. If a map gets a name wrong, the skill teaches the agent to fix the config file `render` loads instead of editing the generated files. See [`packages/agent-skill`](packages/agent-skill) for more.
 
 Want the agent to do the whole setup? Paste this:
 
@@ -464,8 +471,12 @@ Bitbucket shows comments as plain Markdown. So the comment has no sections to op
 The bundled CLI does everything the other options do, one step at a time, on your computer. No command below needs a remote or an account; only `analyze` talks to a model, and it can talk to one on localhost:
 
 ```bash
+# The compatible provider needs a nonempty key even when the server ignores it.
+export OPENAI_API_KEY=local
+
 # Diff in, graph document out — measured against the local merge base, never fetched.
-node packages/cli/dist/pr-lens.mjs analyze --base main
+node packages/cli/dist/pr-lens.mjs analyze --base main \
+  --provider openai-compatible --base-url http://127.0.0.1:11434/v1 --model qwen3-coder
 
 # Light and dark SVGs plus one local report with every diagram and payload.
 node packages/cli/dist/pr-lens.mjs render .pr-lens/graph.json --report
@@ -479,7 +490,7 @@ node packages/cli/dist/pr-lens.mjs export .pr-lens/graph.json -o pr-lens.map.jso
 
 Everything goes in `.pr-lens/`, which the CLI adds to your `.gitignore`. Think of it as scratch space, because the CLI rebuilds those files from the diff at any time. The report prints a `file://` URL; open it in any browser. The only file worth committing is the map that `export` writes. Use `--out` if you want the files somewhere else.
 
-To ask a model, point `--provider openai-compatible --base-url <url>` at a local endpoint, or choose a cloud provider explicitly. See [`packages/cli`](packages/cli) for every command and the fix file.
+To ask a cloud provider instead, choose it explicitly and export its key. See [`packages/cli`](packages/cli) for every command and the fix file.
 
 </details>
 
@@ -490,7 +501,9 @@ To ask a model, point `--provider openai-compatible --base-url <url>` at a local
 The maps don't need a pull request. Render them on your computer and look at the change before anyone else does:
 
 ```bash
-node packages/cli/dist/pr-lens.mjs analyze --base main
+export OPENAI_API_KEY=local
+node packages/cli/dist/pr-lens.mjs analyze --base main \
+  --provider openai-compatible --base-url http://127.0.0.1:11434/v1 --model qwen3-coder
 node packages/cli/dist/pr-lens.mjs render .pr-lens/graph.json --report
 open .pr-lens/*/index.html    # macOS; the report is a local file
 ```
